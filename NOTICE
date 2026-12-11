@@ -1,0 +1,5 @@
+Expense Tracker Web
+Derived from "expense-tracker" by nabil24024004 (https://github.com/nabil24024004/expense-tracker),
+licensed under the Apache License 2.0. Changes: the desktop (Electron/React) app was converted into
+a responsive, installable web app (PWA) with a Flask + SQLite backend, user accounts and
+cross-device sync. The original LICENSE applies to this project.

@@ -349,9 +349,12 @@ export const OnboardingScreen: React.FC = () => {
                       className="w-full bg-sub-surface border border-theme rounded-xl px-3 py-2 text-xs text-primary-var focus:outline-none focus:border-[#EA3B35]"
                     >
                       <option value="bank">Bank Account</option>
+                      <option value="mobile">Mobile Banking (bKash, Nagad...)</option>
                       <option value="cash">Cash Wallet</option>
-                      <option value="credit">Credit Card</option>
+                      <option value="dps">DPS / Fixed Deposit</option>
                       <option value="savings">Savings Vault</option>
+                      <option value="investment">Investment</option>
+                      <option value="credit">Credit Card</option>
                     </select>
                   </div>
 

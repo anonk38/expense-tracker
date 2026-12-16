@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and lets the UI shell open offline.
 // API calls are never cached; data lives on the server (with a local copy in localStorage).
-const CACHE = 'et-shell-v1';
+const CACHE = 'et-shell-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/logo.png'];
 
 self.addEventListener('install', (event) => {

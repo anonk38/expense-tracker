@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type {
   Account,
+  AccountType,
   Expense,
   PlannedTransaction,
   DebtDue,
@@ -11,6 +12,7 @@ import type {
 import confetti from 'canvas-confetti';
 import { api, ApiError, clearLocalCache } from '../utils/api';
 import type { SyncData } from '../utils/api';
+import { DEFAULT_GROUP_ORDER, normalizeGroupOrder, sortAccountsByGroup } from '../utils/walletTypes';
 
 export interface ConfirmDeleteOptions {
   title?: string;
@@ -28,7 +30,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   budget: {
     periodType: 'MONTHLY',
     limitAmount: 10000.00
-  }
+  },
+  walletGroupOrder: DEFAULT_GROUP_ORDER
 };
 
 interface AppContextType {
@@ -56,6 +59,11 @@ interface AppContextType {
   selectedDebtForSettle: DebtDue | null;
   selectedAccountForDetails: Account | null;
   isExportImportOpen: boolean;
+  accountToEdit: Account | null;
+  setAccountToEdit: (account: Account | null) => void;
+  walletGroupOrder: AccountType[];
+  expenseToEdit: Expense | null;
+  setExpenseToEdit: (expense: Expense | null) => void;
   setSelectedAccountForDetails: (account: Account | null) => void;
   completeOnboarding: (name: string, currency: string, initialWallet?: { name: string; bankName: string; cardType: any; startingBalance: number }) => void;
   resetOnboarding: () => void;
@@ -89,8 +97,12 @@ interface AppContextType {
   // CRUD Operations
   addExpense: (expense: Omit<Expense, 'id'>) => void;
   deleteExpense: (id: string) => void;
+  updateExpense: (id: string, data: Omit<Expense, 'id'>) => void;
   addAccount: (account: Omit<Account, 'id' | 'currentBalance'>) => void;
   deleteAccount: (id: string) => void;
+  updateAccount: (id: string, data: AccountUpdate) => void;
+  moveAccount: (id: string, direction: 'up' | 'down') => void;
+  moveWalletGroup: (type: AccountType, direction: 'up' | 'down') => void;
   transferFunds: (fromWalletId: string, toWalletId: string, amount: number, note: string) => boolean;
   addPlannedTransaction: (plan: Omit<PlannedTransaction, 'id'>) => void;
   deletePlannedTransaction: (id: string) => void;
@@ -120,6 +132,15 @@ interface AppContextType {
   triggerConfetti: () => void;
 }
 
+export interface AccountUpdate {
+  name: string;
+  bankName: string;
+  cardType: AccountType;
+  colorHex: string;
+  isExcluded: boolean;
+  currentBalance: number;
+}
+
 export type SyncStatus = 'loading' | 'synced' | 'saving' | 'offline' | 'error';
 
 export interface SyncConflict {
@@ -141,6 +162,7 @@ const normalizeSyncData = (raw: any): SyncData => {
     userName: typeof r.userName === 'string' && r.userName ? r.userName : 'User',
     currency: typeof r.currency === 'string' && r.currency ? r.currency : DEFAULT_SETTINGS.currency,
     budget: r.budget && typeof r.budget === 'object' ? r.budget : DEFAULT_SETTINGS.budget,
+    walletGroupOrder: normalizeGroupOrder(r.walletGroupOrder),
     onboardingDone: r.onboardingDone === true
   };
 };
@@ -193,6 +215,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
           if (!parsed.currency || parsed.currency === '$') {
             parsed.currency = '৳';
           }
+          parsed.walletGroupOrder = normalizeGroupOrder(parsed.walletGroupOrder);
           return parsed;
         }
       } catch (e) {}
@@ -236,6 +259,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
   const [selectedDebtForSettle, setSelectedDebtForSettle] = useState<DebtDue | null>(null);
   const [selectedAccountForDetails, setSelectedAccountForDetails] = useState<Account | null>(null);
   const [isExportImportOpen, setIsExportImportOpen] = useState<boolean>(false);
+  const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
+  const [accountToEdit, setAccountToEdit] = useState<Account | null>(null);
+  const walletGroupOrder = useMemo(() => normalizeGroupOrder(settings.walletGroupOrder), [settings.walletGroupOrder]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<ConfirmDeleteOptions | null>(null);
 
   const requestDeleteConfirmation = (options: ConfirmDeleteOptions) => {
@@ -303,10 +329,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
       userName,
       currency: settings.currency,
       budget: settings.budget,
+      walletGroupOrder,
       onboardingDone: hasCompletedOnboarding
     };
     return JSON.stringify(payload);
-  }, [accounts, expenses, plannedTransactions, debtsDues, customCategories, userName, settings.currency, settings.budget, hasCompletedOnboarding]);
+  }, [accounts, expenses, plannedTransactions, debtsDues, customCategories, userName, settings.currency, settings.budget, walletGroupOrder, hasCompletedOnboarding]);
 
   const latestJsonRef = useRef<string>(payloadJson);
   useEffect(() => {
@@ -330,7 +357,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     setCustomCategories(data.customCategories);
     setUserNameState(data.userName);
     localStorage.setItem('et_desktop_username', data.userName);
-    setSettings(prev => ({ ...prev, currency: data.currency, budget: data.budget }));
+    setSettings(prev => ({ ...prev, currency: data.currency, budget: data.budget, walletGroupOrder: data.walletGroupOrder }));
     setHasCompletedOnboarding(data.onboardingDone);
     if (data.onboardingDone) {
       localStorage.setItem('et_desktop_onboarding_completed', 'true');
@@ -597,19 +624,51 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     const target = expenses.find(e => e.id === id);
     if (!target) return;
 
-    setExpenses(prev => prev.filter(e => e.id !== id));
-
-    if (target.walletId) {
-      setAccounts(prev =>
-        prev.map(acc => {
-          if (acc.id === target.walletId) {
-            const delta = target.type === 'INCOME' ? -target.amount : target.amount;
-            return { ...acc, currentBalance: acc.currentBalance + delta };
-          }
-          return acc;
-        })
+    // A transfer is stored as two linked entries: deleting one removes both.
+    const targets: Expense[] = [target];
+    if (target.category === 'Transfer' && (target.tags || []).includes('transfer')) {
+      const partner = expenses.find(
+        e =>
+          e.id !== target.id &&
+          e.category === 'Transfer' &&
+          e.date === target.date &&
+          e.amount === target.amount &&
+          e.type !== target.type
       );
+      if (partner) targets.push(partner);
     }
+
+    const ids = new Set(targets.map(t => t.id));
+    setExpenses(prev => prev.filter(e => !ids.has(e.id)));
+
+    setAccounts(prev =>
+      prev.map(acc => {
+        let balance = acc.currentBalance;
+        targets.forEach(t => {
+          if (t.walletId === acc.id) {
+            balance += t.type === 'INCOME' ? -t.amount : t.amount;
+          }
+        });
+        return balance === acc.currentBalance ? acc : { ...acc, currentBalance: balance };
+      })
+    );
+  };
+
+  const updateExpense = (id: string, data: Omit<Expense, 'id'>) => {
+    const old = expenses.find(e => e.id === id);
+    if (!old) return;
+
+    setExpenses(prev => prev.map(e => (e.id === id ? { ...data, id } : e)));
+
+    // Undo the old effect on its wallet, apply the new one on the (possibly different) wallet
+    setAccounts(prev =>
+      prev.map(acc => {
+        let balance = acc.currentBalance;
+        if (acc.id === old.walletId) balance += old.type === 'INCOME' ? -old.amount : old.amount;
+        if (acc.id === data.walletId) balance += data.type === 'INCOME' ? data.amount : -data.amount;
+        return balance === acc.currentBalance ? acc : { ...acc, currentBalance: balance };
+      })
+    );
   };
 
   // CRUD: Accounts
@@ -619,11 +678,68 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
       id: `usr-acc-${Date.now()}`,
       currentBalance: accData.startingBalance
     };
-    setAccounts(prev => [...prev, newAcc]);
+    setAccounts(prev => sortAccountsByGroup([...prev, newAcc], walletGroupOrder));
   };
 
   const deleteAccount = (id: string) => {
     setAccounts(prev => prev.filter(a => a.id !== id));
+  };
+
+  // Edit a wallet. Changing the balance shifts the opening balance by the same amount,
+  // so "opening balance + all transactions = current balance" always stays true.
+  const updateAccount = (id: string, data: AccountUpdate) => {
+    setAccounts(prev =>
+      sortAccountsByGroup(
+        prev.map(a => {
+          if (a.id !== id) return a;
+          const delta = data.currentBalance - a.currentBalance;
+          return {
+            ...a,
+            name: data.name,
+            bankName: data.bankName,
+            cardType: data.cardType,
+            colorHex: data.colorHex,
+            isExcluded: data.isExcluded,
+            currentBalance: data.currentBalance,
+            startingBalance: Math.round((a.startingBalance + delta) * 100) / 100
+          };
+        }),
+        walletGroupOrder
+      )
+    );
+  };
+
+  // Move a wallet up/down inside its own section
+  const moveAccount = (id: string, direction: 'up' | 'down') => {
+    setAccounts(prev => {
+      const index = prev.findIndex(a => a.id === id);
+      if (index === -1) return prev;
+      const type = prev[index].cardType;
+      const sameType = prev.map((a, i) => (a.cardType === type ? i : -1)).filter(i => i >= 0);
+      const pos = sameType.indexOf(index);
+      const targetPos = direction === 'up' ? pos - 1 : pos + 1;
+      if (targetPos < 0 || targetPos >= sameType.length) return prev;
+      const next = [...prev];
+      const from = sameType[pos];
+      const to = sameType[targetPos];
+      [next[from], next[to]] = [next[to], next[from]];
+      return next;
+    });
+  };
+
+  // Move a whole section (Bank, Mobile Banking, DPS...) up/down relative to the visible sections
+  const moveWalletGroup = (type: AccountType, direction: 'up' | 'down') => {
+    const visible = walletGroupOrder.filter(t => accounts.some(a => a.cardType === t));
+    const idx = visible.indexOf(type);
+    const neighbour = visible[direction === 'up' ? idx - 1 : idx + 1];
+    if (idx === -1 || !neighbour) return;
+    const next = [...walletGroupOrder];
+    const i = next.indexOf(type);
+    const j = next.indexOf(neighbour);
+    next[i] = neighbour;
+    next[j] = type;
+    setSettings(prev => ({ ...prev, walletGroupOrder: next }));
+    setAccounts(prev => sortAccountsByGroup(prev, next));
   };
 
   // Transfer
@@ -872,6 +988,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
         selectedDebtForSettle,
         selectedAccountForDetails,
         isExportImportOpen,
+        accountToEdit,
+        setAccountToEdit,
+        walletGroupOrder,
+        expenseToEdit,
+        setExpenseToEdit,
         setSelectedAccountForDetails,
         requestDeleteConfirmation,
         closeDeleteConfirmation,
@@ -897,8 +1018,12 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
         setIsExportImportOpen,
         addExpense,
         deleteExpense,
+        updateExpense,
         addAccount,
         deleteAccount,
+        updateAccount,
+        moveAccount,
+        moveWalletGroup,
         transferFunds,
         addPlannedTransaction,
         deletePlannedTransaction,

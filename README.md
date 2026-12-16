@@ -1,76 +1,176 @@
+<div align="center">
+
 # Expense Tracker Web
 
-The Expense Tracker (React) as a private web app: **Flask + SQLite backend**, login, data synced across your
-iPhone and laptop, installable on the iPhone home screen (PWA). Built to run on **PythonAnywhere**.
+**Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
+Works on iPhone and laptop with the same data.
+
+![Version](https://img.shields.io/badge/Version-3-EA3B35?style=for-the-badge)
+![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
+![License](https://img.shields.io/badge/License-Apache_2.0-green?style=for-the-badge)
+
+</div>
+
+> **Current release: Version 3** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+
+## Contents
+1. [Features](#features)
+2. [How it works](#how-it-works)
+3. [Project structure](#project-structure)
+4. [Run it locally](#run-it-locally)
+5. [Deploy on PythonAnywhere](#deploy-on-pythonanywhere)
+6. [Install on iPhone and laptop](#install-on-iphone-and-laptop)
+7. [Updating to a new version](#updating-to-a-new-version)
+8. [Configuration](#configuration)
+9. [API](#api)
+10. [Security and backups](#security-and-backups)
+11. [Version history](#version-history)
+12. [Credits and license](#credits-and-license)
+
+## Features
+
+**Wallets**
+- Wallet types: Bank Account, **Mobile Banking** (quick presets for **bKash, Nagad, Rocket, Upay**), Cash,
+  **DPS / Fixed Deposit**, Savings, Investment, Credit Card.
+- **Edit** any wallet: name, provider, type, colour, balance, "exclude from net balance".
+- **Reorder** wallets, and rearrange whole sections (for example Savings first, then Bank, then Mobile Banking).
+  Each section shows its own total.
+
+**Transactions**
+- Income and expenses with categories, tags, notes, dates; the amount field accepts maths (`120*3+50`).
+- **Edit and delete** any transaction, including moving it to a different wallet. Balances are recalculated.
+- Transfers between wallets (deleting a transfer removes both sides).
+- Search and filter by type, category, wallet and date range.
+
+**Planning and insight**
+- Planned / recurring payments (daily, weekly, monthly, yearly) with pay and skip.
+- Debts and receivables with partial settlement.
+- Analytics and budget limit (weekly, monthly or custom).
+
+**Everywhere**
+- Private **login**; the same data on every device (automatic sync, offline friendly).
+- iPhone and laptop layouts, installable like an app, dark mode, privacy mask, 4-digit PIN lock.
+- Export JSON / CSV / PDF, import JSON backups.
+
+## How it works
+
+```
+ iPhone (PWA)  ─┐                    ┌────────────────────────────┐
+                ├──  HTTPS  ───────► │ Flask (app.py) on          │
+ Laptop browser ─┘   JSON API        │ PythonAnywhere             │
+                                     │  • login (sessions)        │
+ React app (built into static_dist/) │  • /api/state  ◄── SQLite  │
+ served by the same Flask app        │    one ledger per user     │
+                                     └────────────────────────────┘
+```
+
+- The React app keeps a local copy for offline use and sends every change to the server about a second later.
+- Other devices pick up changes when opened, every 20 seconds, and when the connection returns.
+- If two devices edited while apart, the app asks which version to keep.
+- PIN lock, dark mode and the privacy mask are per device and are not synced.
+
+## Project structure
 
 ```
 app.py                      Flask app: JSON API + serves the built frontend
-wsgi_pythonanywhere.py      WSGI file contents for PythonAnywhere
+wsgi_pythonanywhere.py      Contents for the PythonAnywhere WSGI file
 requirements.txt            Python dependency (Flask)
-frontend/                   React + Vite + Tailwind source
-static_dist/                Built frontend (created by `npm run build` / the GitHub Action)
-.github/workflows/          Builds the frontend automatically when you push
+CHANGELOG.md                Every version, with before / after
+.github/workflows/          GitHub Action that builds the frontend into static_dist/
+static_dist/                Built website (created by the Action, do not edit by hand)
+instance/                   Created at runtime: SQLite database + secret key (never committed)
+frontend/                   React 19 + Vite + Tailwind + TypeScript source
+  src/version.ts            Version number shown in the app
+  src/context/AppContext.tsx  App state, wallet / transaction logic, server sync
+  src/utils/walletTypes.ts  Wallet types, sections, bKash/Nagad/Rocket presets, ordering helpers
+  src/components/           screens, modals, layout, login
 ```
 
-## What you get
+## Run it locally
 
-- Every feature of the desktop app: wallets and cards, transactions with inline math (`120*1.05+50`), transfers,
-  planned/recurring payments, debts and receivables, analytics, privacy mask, PIN lock, dark mode,
-  JSON/CSV/PDF export and import (including Android backups), custom categories.
-- **Login** (passwords hashed, session cookie, brute-force lockout). The first account you create becomes the owner;
-  registration then closes (set `ALLOW_REGISTRATION=1` to let others sign up; each user has a private ledger).
-- **Sync**: the ledger is stored on the server per user. Changes save within a second, other devices pick them up
-  when you open the app (and every 20 s). Offline? It keeps working from a local copy and syncs when back online.
-  If two devices edited while apart, you are asked which version to keep.
-- Phone layout (bottom tab bar), installable PWA with icon, full-screen mode, safe areas.
-- PIN lock, dark mode and the privacy mask are per device (they are not synced).
+```bash
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python app.py                                           # API on http://127.0.0.1:5000
 
-## Deploy on PythonAnywhere (from GitHub)
+cd frontend && npm install && npm run dev               # app on http://localhost:5173 (proxies /api)
+```
 
-1. Push this folder to your GitHub repo (branch `main`). The **Build frontend** action runs and commits `static_dist/`.
-   (Check the *Actions* tab; if it cannot push, enable *Settings → Actions → General → Workflow permissions → Read and write*.)
-2. On PythonAnywhere open a **Bash console**:
+## Deploy on PythonAnywhere
+
+1. Push this repository to GitHub (branch `main`). In **Settings → Actions → General → Workflow permissions**
+   choose *Read and write permissions*. The **Build frontend** action builds the site into `static_dist/` and commits it.
+2. In a PythonAnywhere **Bash console**:
    ```bash
    git clone https://github.com/YOUR_USER/YOUR_REPO.git expense-tracker-web
    cd expense-tracker-web
-   mkvirtualenv --python=/usr/bin/python3.12 expense-venv   # use a Python version your account offers
+   mkvirtualenv --python=/usr/bin/python3.12 expense-venv     # a Python version your account offers
    pip install -r requirements.txt
+   ls static_dist                                              # index.html must be there
    ```
-   (Private repo: use a GitHub personal access token as the password, or a deploy key.)
-3. **Web** tab → *Add a new web app* → *Manual configuration* → pick the same Python version.
-   - *Virtualenv*: `/home/YOUR_USERNAME/.virtualenvs/expense-venv`
-   - *WSGI configuration file*: replace its contents with `wsgi_pythonanywhere.py` and set `PROJECT_DIR`.
-   - Turn on **Force HTTPS**.
-4. Click **Reload**, open `https://YOUR_USERNAME.pythonanywhere.com`, and create your account.
+3. **Web** tab → *Add a new web app* → *Manual configuration* (same Python version).
+   - Virtualenv: `/home/YOUR_USERNAME/.virtualenvs/expense-venv`
+   - WSGI file: replace its content with `wsgi_pythonanywhere.py` and set `PROJECT_DIR`
+   - Turn on **Force HTTPS**
+4. Press **Reload**, open `https://YOUR_USERNAME.pythonanywhere.com` and create your account
+   (the first account is the owner; registration then closes).
 
-**Updating later:** push to GitHub, wait for the Action to finish, then in a Bash console
-`cd expense-tracker-web && git pull`, and press **Reload** on the Web tab.
+## Install on iPhone and laptop
 
-Your data lives in `instance/expense_tracker.db` (not in Git). Back it up now and then (download the file, or use
-the app's JSON export). Each PythonAnywhere web app needs its own web-app slot; free accounts have one.
+- **iPhone:** open the site in **Safari**, tap Share, then **Add to Home Screen**.
+- **Laptop:** use the browser, or Chrome / Edge → *Install app*.
 
-## Install on iPhone / laptop
+## Updating to a new version
 
-- **iPhone**: open the site in **Safari** → Share → **Add to Home Screen**. Sign in once; it stays signed in.
-- **Laptop**: just use the site in the browser, or in Chrome/Edge choose *Install app*.
+1. Replace the project files in your repository with the new version and push to GitHub.
+2. Wait for the **Build frontend** action (Actions tab) to finish; it commits the new `static_dist/`.
+3. PythonAnywhere Bash console: `cd ~/expense-tracker-web && git pull`
+4. **Web** tab → **Reload**. On iPhone, close and reopen the app once.
 
-## Run locally
+Your data is stored on the server in `instance/expense_tracker.db` and is not touched by updates.
+See [CHANGELOG.md](CHANGELOG.md) for upgrade notes of each version.
 
-```bash
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python app.py                                          # API on http://127.0.0.1:5000
+## Configuration
 
-cd frontend && npm install && npm run dev              # app on http://localhost:5173 (proxies /api)
-```
-To test the production build locally: `cd frontend && npm run build`, then open http://127.0.0.1:5000.
+Optional environment variables (set them in the WSGI file):
 
-## Notes
+| Variable | Meaning |
+|---|---|
+| `SECRET_KEY` | Session signing key. If unset, one is generated once into `instance/secret_key`. |
+| `DATABASE_PATH` | Location of the SQLite file (default `instance/expense_tracker.db`). |
+| `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. |
 
-- Data model: the server stores one JSON document per user with a version number (optimistic locking), which keeps
-  every feature identical to the original app. Currency, budget, name and all records sync; see `frontend/src/utils/api.ts`.
-- API: `/api/me`, `/api/register`, `/api/login`, `/api/logout`, `/api/change-password`, `/api/state` (see `app.py`).
-- Forgot your password? Open a Bash console in the project and run
-  `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, then register again and restore your data from a
-  JSON export (or `DELETE FROM users WHERE username='name'` to remove just one account).
-- License: Apache-2.0 (see `LICENSE` and `NOTICE`).
+## API
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/me` | Login status and whether registration is open |
+| `POST /api/register`, `/api/login`, `/api/logout` | Account and session |
+| `POST /api/change-password` | Change password |
+| `GET /api/state[?since=N]` | Download the ledger and its version |
+| `PUT /api/state` | Save the ledger (rejected with 409 if another device saved first) |
+| `GET /api/health` | Health check, returns the app version |
+
+## Security and backups
+
+- Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite cookie; 8 wrong passwords lock a
+  username for 10 minutes; mutating requests need a custom header (CSRF protection).
+- Back up `instance/expense_tracker.db` (download it from the PythonAnywhere Files tab) and use *Export JSON* in the app now and then.
+- Forgot the password? In a Bash console: `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, register again, then import your JSON backup.
+
+## Version history
+
+| Version | Summary |
+|---|---|
+| **3** | Edit and reorder wallets, mobile banking (bKash, Nagad, Rocket, Upay), DPS, rearrangeable sections |
+| **2** | Edit and delete transactions |
+| **1** | Flask + SQLite backend, login, device sync, phone app |
+
+Details and before / after tables: [CHANGELOG.md](CHANGELOG.md).
+
+## Credits and license
+
+Built on the open-source [expense-tracker](https://github.com/nabil24024004/expense-tracker) by nabil24024004
+(Apache License 2.0); see [NOTICE](NOTICE). This project is released under the Apache License 2.0, see [LICENSE](LICENSE).

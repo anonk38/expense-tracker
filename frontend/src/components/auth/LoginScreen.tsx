@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, KeyRound, Eye, EyeOff, AlertCircle, Smartphone } from 'lucide-react';
 import { api, ApiError } from '../../utils/api';
+import { APP_VERSION_LABEL } from '../../version';
 
 interface LoginScreenProps {
   canRegister: boolean;
@@ -65,6 +66,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ canRegister, hasUsers,
           <div className="text-center space-y-2">
             <img src="/logo.png" alt="Expense Tracker" className="w-16 h-16 mx-auto rounded-2xl object-contain shadow-lg" />
             <h1 className="text-2xl font-bold tracking-tight">Expense Tracker</h1>
+            <p className="text-[11px] text-secondary-var">{APP_VERSION_LABEL}</p>
             <p className="text-xs text-secondary-var">
               {isRegister ? (hasUsers ? 'Create a new account' : 'Create your account to get started') : 'Sign in to open your ledger'}
             </p>

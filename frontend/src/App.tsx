@@ -16,6 +16,7 @@ import { HistoryScreen } from './components/screens/HistoryScreen';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 
 import { AddExpenseModal } from './components/modals/AddExpenseModal';
+import { EditExpenseModal } from './components/modals/EditExpenseModal';
 import { TransferModal } from './components/modals/TransferModal';
 import { AddAccountModal } from './components/modals/AddAccountModal';
 import { AddPlannedModal } from './components/modals/AddPlannedModal';
@@ -108,6 +109,7 @@ const AppContent: React.FC = () => {
 
       {/* Global Interactive Modal Overlays */}
       <AddExpenseModal />
+      <EditExpenseModal />
       <TransferModal />
       <AddAccountModal />
       <AddPlannedModal />

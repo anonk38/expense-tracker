@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { APP_VERSION_LABEL } from '../../version';
 import { LayoutDashboard, Wallet, CalendarClock, Scale, History, Settings, Plus, ArrowRightLeft, BarChart3 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -65,7 +66,7 @@ export const Sidebar: React.FC = () => {
 
       {/* Footer info */}
       <div className="p-3 rounded-2xl glass-card text-xs text-secondary-var space-y-1">
-        <div className="text-[11px] font-bold text-primary-var">Expense Tracker</div>
+        <div className="text-[11px] font-bold text-primary-var">Expense Tracker · {APP_VERSION_LABEL}</div>
         <div className="flex items-center space-x-1.5 text-[11px]">
           <kbd className="px-1.5 py-0.5 rounded glass-chip font-mono text-primary-var text-[10px]">Ctrl</kbd>
           <span>+</span>

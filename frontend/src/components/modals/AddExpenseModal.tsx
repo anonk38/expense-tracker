@@ -292,7 +292,7 @@ export const AddExpenseModal: React.FC = () => {
                             onConfirm: () => deleteCustomCategory(cat.id!)
                           });
                         }}
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer shadow"
                         title="Delete custom category"
                       >
                         ×

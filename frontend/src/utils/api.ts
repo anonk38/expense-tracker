@@ -1,4 +1,4 @@
-import type { Account, Expense, PlannedTransaction, DebtDue, BudgetSettings, CategoryInfo } from '../types';
+import type { Account, AccountType, Expense, PlannedTransaction, DebtDue, BudgetSettings, CategoryInfo } from '../types';
 
 /** Everything that is synced to the server (PIN lock, dark mode and privacy mask stay on each device). */
 export interface SyncData {
@@ -10,6 +10,7 @@ export interface SyncData {
   userName: string;
   currency: string;
   budget: BudgetSettings;
+  walletGroupOrder: AccountType[];
   onboardingDone: boolean;
 }
 

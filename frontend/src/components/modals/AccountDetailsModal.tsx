@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { X, Wallet, TrendingUp, TrendingDown, History, Plus, ArrowRightLeft } from 'lucide-react';
+import { X, Wallet, TrendingUp, TrendingDown, History, Plus, ArrowRightLeft, Pencil } from 'lucide-react';
+import { getTypeInfo } from '../../utils/walletTypes';
 
 export const AccountDetailsModal: React.FC = () => {
   const {
@@ -9,7 +10,8 @@ export const AccountDetailsModal: React.FC = () => {
     expenses,
     settings,
     setIsAddExpenseOpen,
-    setIsTransferOpen
+    setIsTransferOpen,
+    setAccountToEdit
   } = useApp();
 
   if (!selectedAccountForDetails) return null;
@@ -40,16 +42,30 @@ export const AccountDetailsModal: React.FC = () => {
             </div>
             <div>
               <h3 className="text-base font-bold text-primary-var tracking-tight">{account.name}</h3>
-              <p className="text-xs text-secondary-var">{account.bankName} • <span className="capitalize">{account.cardType}</span></p>
+              <p className="text-xs text-secondary-var">{account.bankName} • {getTypeInfo(account.cardType).label}</p>
             </div>
           </div>
 
-          <button
-            onClick={() => setSelectedAccountForDetails(null)}
-            className="p-1.5 rounded-xl text-secondary-var hover:text-primary-var glass-btn-secondary transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => {
+                setSelectedAccountForDetails(null);
+                setAccountToEdit(account);
+              }}
+              className="p-1.5 rounded-xl text-secondary-var hover:text-primary-var glass-btn-secondary transition-colors cursor-pointer"
+              title="Edit wallet"
+              aria-label="Edit wallet"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setSelectedAccountForDetails(null)}
+              className="p-1.5 rounded-xl text-secondary-var hover:text-primary-var glass-btn-secondary transition-colors cursor-pointer"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Stats Summary Row */}

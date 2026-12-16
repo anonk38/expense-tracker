@@ -1,4 +1,4 @@
-export type AccountType = 'cash' | 'bank' | 'credit' | 'savings' | 'investment';
+export type AccountType = 'cash' | 'bank' | 'mobile' | 'dps' | 'credit' | 'savings' | 'investment';
 
 export interface Account {
   id: string;
@@ -68,6 +68,7 @@ export interface AppSettings {
   currency: string;
   pinLock: string | null;
   budget: BudgetSettings;
+  walletGroupOrder?: AccountType[]; // order of the wallet sections on the Wallets page
 }
 
 export interface CategoryInfo {

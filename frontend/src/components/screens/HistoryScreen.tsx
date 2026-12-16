@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { History, TrendingUp, TrendingDown, Trash2, Filter, Search, Download } from 'lucide-react';
+import { History, TrendingUp, TrendingDown, Trash2, Pencil, Filter, Search, Download } from 'lucide-react';
 
 export const HistoryScreen: React.FC = () => {
   const {
     expenses,
     accounts,
     deleteExpense,
+    setExpenseToEdit,
     searchQuery,
     setSearchQuery,
     activeCategoryFilter,
@@ -193,10 +194,10 @@ export const HistoryScreen: React.FC = () => {
               const isIncome = exp.type === 'INCOME';
 
               return (
-                <div key={exp.id} className="py-3.5 flex items-center justify-between hover:bg-white/10 dark:hover:bg-white/5 px-3 rounded-xl transition-colors group">
-                  <div className="flex items-center space-x-3.5">
+                <div key={exp.id} className="py-3.5 flex items-center justify-between gap-2 hover:bg-white/10 dark:hover:bg-white/5 px-2 sm:px-3 rounded-xl transition-colors">
+                  <div className="flex items-center space-x-3 min-w-0">
                     <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${
                         isIncome ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' : 'bg-[#EA3B35]/15 text-[#EA3B35] border border-[#EA3B35]/30'
                       }`}
                     >
@@ -204,7 +205,7 @@ export const HistoryScreen: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-primary-var">{exp.title}</div>
-                      <div className="flex items-center space-x-2 text-xs text-secondary-var mt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary-var mt-0.5">
                         <span className="font-semibold text-primary-var/80">{exp.category}</span>
                         <span>•</span>
                         <span className="px-1.5 py-0.5 rounded glass-chip">
@@ -216,22 +217,35 @@ export const HistoryScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-4">
-                    <div className={`text-sm font-bold ${isIncome ? 'text-emerald-500' : 'text-[#EA3B35]'}`}>
+                  <div className="flex items-center space-x-1 sm:space-x-2 shrink-0">
+                    <div className={`text-sm font-bold mr-1 ${isIncome ? 'text-emerald-500' : 'text-[#EA3B35]'}`}>
                       {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
                     </div>
 
+                    {exp.category !== 'Transfer' && (
+                      <button
+                        onClick={() => setExpenseToEdit(exp)}
+                        className="p-2 rounded-lg text-secondary-var hover:text-primary-var hover:bg-white/10 transition-colors cursor-pointer"
+                        title="Edit Transaction"
+                        aria-label="Edit transaction"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+
                     <button
                       onClick={() => {
+                        const isTransfer = exp.category === 'Transfer';
                         requestDeleteConfirmation({
                           title: 'Delete Transaction Log',
-                          message: `Are you sure you want to delete "${exp.title}" (${formatAmount(exp.amount)})? This will adjust your wallet balance.`,
+                          message: `Are you sure you want to delete "${exp.title}" (${formatAmount(exp.amount)})? This will adjust your wallet balance.${isTransfer ? ' Both sides of this transfer will be removed.' : ''}`,
                           confirmText: 'Delete Log',
                           onConfirm: () => deleteExpense(exp.id)
                         });
                       }}
-                      className="p-1.5 rounded-lg text-secondary-var hover:text-rose-500 hover:bg-rose-500/10 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer"
+                      className="p-2 rounded-lg text-secondary-var hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                       title="Delete Transaction"
+                      aria-label="Delete transaction"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

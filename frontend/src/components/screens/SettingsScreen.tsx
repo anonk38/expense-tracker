@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AccountSection } from './AccountSection';
+import { APP_VERSION, APP_VERSION_LABEL } from '../../version';
 import { Settings, Lock, Database, CheckCircle2, User, Trash2, Coins, Sparkles } from 'lucide-react';
 
 export const SettingsScreen: React.FC = () => {
@@ -276,6 +277,10 @@ export const SettingsScreen: React.FC = () => {
             <span>Clear All Data</span>
           </button>
         </div>
+      </div>
+
+      <div className="text-center text-[11px] text-secondary-var pt-2">
+        Expense Tracker Web · {APP_VERSION_LABEL} (v{APP_VERSION})
       </div>
     </div>
   );

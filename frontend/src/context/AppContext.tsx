@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import type {
   Account,
   AccountType,
+  FeeRates,
   Expense,
   PlannedTransaction,
   DebtDue,
@@ -13,6 +14,7 @@ import confetti from 'canvas-confetti';
 import { api, ApiError, clearLocalCache } from '../utils/api';
 import type { SyncData } from '../utils/api';
 import { DEFAULT_GROUP_ORDER, normalizeGroupOrder, sortAccountsByGroup } from '../utils/walletTypes';
+import { DEFAULT_FEE_RATES, normalizeFeeRates } from '../utils/mobileFees';
 
 export interface ConfirmDeleteOptions {
   title?: string;
@@ -31,7 +33,8 @@ const DEFAULT_SETTINGS: AppSettings = {
     periodType: 'MONTHLY',
     limitAmount: 10000.00
   },
-  walletGroupOrder: DEFAULT_GROUP_ORDER
+  walletGroupOrder: DEFAULT_GROUP_ORDER,
+  feeRates: DEFAULT_FEE_RATES
 };
 
 interface AppContextType {
@@ -62,6 +65,7 @@ interface AppContextType {
   accountToEdit: Account | null;
   setAccountToEdit: (account: Account | null) => void;
   walletGroupOrder: AccountType[];
+  setFeeRates: (rates: FeeRates) => void;
   expenseToEdit: Expense | null;
   setExpenseToEdit: (expense: Expense | null) => void;
   setSelectedAccountForDetails: (account: Account | null) => void;
@@ -98,6 +102,8 @@ interface AppContextType {
   addExpense: (expense: Omit<Expense, 'id'>) => void;
   deleteExpense: (id: string) => void;
   updateExpense: (id: string, data: Omit<Expense, 'id'>) => void;
+  getTransferLegs: (expense: Expense) => { out: Expense; in: Expense } | null;
+  updateTransfer: (expenseId: string, data: TransferUpdate) => void;
   addAccount: (account: Omit<Account, 'id' | 'currentBalance'>) => void;
   deleteAccount: (id: string) => void;
   updateAccount: (id: string, data: AccountUpdate) => void;
@@ -132,6 +138,14 @@ interface AppContextType {
   triggerConfetti: () => void;
 }
 
+export interface TransferUpdate {
+  fromWalletId: string;
+  toWalletId: string;
+  amount: number;
+  date: string;
+  note: string;
+}
+
 export interface AccountUpdate {
   name: string;
   bankName: string;
@@ -163,6 +177,7 @@ const normalizeSyncData = (raw: any): SyncData => {
     currency: typeof r.currency === 'string' && r.currency ? r.currency : DEFAULT_SETTINGS.currency,
     budget: r.budget && typeof r.budget === 'object' ? r.budget : DEFAULT_SETTINGS.budget,
     walletGroupOrder: normalizeGroupOrder(r.walletGroupOrder),
+    feeRates: normalizeFeeRates(r.feeRates),
     onboardingDone: r.onboardingDone === true
   };
 };
@@ -216,6 +231,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
             parsed.currency = '৳';
           }
           parsed.walletGroupOrder = normalizeGroupOrder(parsed.walletGroupOrder);
+          parsed.feeRates = normalizeFeeRates(parsed.feeRates);
           return parsed;
         }
       } catch (e) {}
@@ -262,6 +278,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
   const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
   const [accountToEdit, setAccountToEdit] = useState<Account | null>(null);
   const walletGroupOrder = useMemo(() => normalizeGroupOrder(settings.walletGroupOrder), [settings.walletGroupOrder]);
+  const feeRates = useMemo(() => normalizeFeeRates(settings.feeRates), [settings.feeRates]);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<ConfirmDeleteOptions | null>(null);
 
   const requestDeleteConfirmation = (options: ConfirmDeleteOptions) => {
@@ -330,10 +347,11 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
       currency: settings.currency,
       budget: settings.budget,
       walletGroupOrder,
+      feeRates,
       onboardingDone: hasCompletedOnboarding
     };
     return JSON.stringify(payload);
-  }, [accounts, expenses, plannedTransactions, debtsDues, customCategories, userName, settings.currency, settings.budget, walletGroupOrder, hasCompletedOnboarding]);
+  }, [accounts, expenses, plannedTransactions, debtsDues, customCategories, userName, settings.currency, settings.budget, walletGroupOrder, feeRates, hasCompletedOnboarding]);
 
   const latestJsonRef = useRef<string>(payloadJson);
   useEffect(() => {
@@ -357,7 +375,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     setCustomCategories(data.customCategories);
     setUserNameState(data.userName);
     localStorage.setItem('et_desktop_username', data.userName);
-    setSettings(prev => ({ ...prev, currency: data.currency, budget: data.budget, walletGroupOrder: data.walletGroupOrder }));
+    setSettings(prev => ({ ...prev, currency: data.currency, budget: data.budget, walletGroupOrder: data.walletGroupOrder, feeRates: data.feeRates }));
     setHasCompletedOnboarding(data.onboardingDone);
     if (data.onboardingDone) {
       localStorage.setItem('et_desktop_onboarding_completed', 'true');
@@ -597,7 +615,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
 
   // CRUD: Expenses
   const addExpense = (expenseData: Omit<Expense, 'id'>) => {
-    const newId = `usr-exp-${Date.now()}`;
+    const newId = `usr-exp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const newExpense: Expense = { ...expenseData, id: newId };
 
     setExpenses(prev => [newExpense, ...prev]);
@@ -620,23 +638,29 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     }
   };
 
+  // A transfer is stored as two linked entries (money out + money in). Find both.
+  const getTransferLegs = (expense: Expense): { out: Expense; in: Expense } | null => {
+    if (expense.category !== 'Transfer') return null;
+    const partner = expenses.find(
+      e =>
+        e.id !== expense.id &&
+        e.category === 'Transfer' &&
+        e.date === expense.date &&
+        e.amount === expense.amount &&
+        e.type !== expense.type
+    );
+    if (!partner) return null;
+    return expense.type === 'EXPENSE' ? { out: expense, in: partner } : { out: partner, in: expense };
+  };
+
   const deleteExpense = (id: string) => {
     const target = expenses.find(e => e.id === id);
     if (!target) return;
 
-    // A transfer is stored as two linked entries: deleting one removes both.
+    // Deleting one side of a transfer removes both sides.
     const targets: Expense[] = [target];
-    if (target.category === 'Transfer' && (target.tags || []).includes('transfer')) {
-      const partner = expenses.find(
-        e =>
-          e.id !== target.id &&
-          e.category === 'Transfer' &&
-          e.date === target.date &&
-          e.amount === target.amount &&
-          e.type !== target.type
-      );
-      if (partner) targets.push(partner);
-    }
+    const legs = getTransferLegs(target);
+    if (legs) targets.push(target.id === legs.out.id ? legs.in : legs.out);
 
     const ids = new Set(targets.map(t => t.id));
     setExpenses(prev => prev.filter(e => !ids.has(e.id)));
@@ -649,6 +673,56 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
             balance += t.type === 'INCOME' ? -t.amount : t.amount;
           }
         });
+        return balance === acc.currentBalance ? acc : { ...acc, currentBalance: balance };
+      })
+    );
+  };
+
+  // Edit a transfer: amount, from/to wallet, date and note. Both sides and both balances are updated.
+  const updateTransfer = (expenseId: string, data: TransferUpdate) => {
+    const target = expenses.find(e => e.id === expenseId);
+    if (!target) return;
+    const legs = getTransferLegs(target);
+    if (!legs) return;
+    const fromWallet = accounts.find(a => a.id === data.fromWalletId);
+    const toWallet = accounts.find(a => a.id === data.toWalletId);
+    if (!fromWallet || !toWallet || data.fromWalletId === data.toWalletId || data.amount <= 0) return;
+
+    setExpenses(prev =>
+      prev.map(e => {
+        if (e.id === legs.out.id) {
+          return {
+            ...e,
+            title: `Transfer to ${toWallet.name}`,
+            amount: data.amount,
+            walletId: data.fromWalletId,
+            date: data.date,
+            note: data.note || `Transfer to ${toWallet.name}`
+          };
+        }
+        if (e.id === legs.in.id) {
+          return {
+            ...e,
+            title: `Transfer from ${fromWallet.name}`,
+            amount: data.amount,
+            walletId: data.toWalletId,
+            date: data.date,
+            note: data.note || `Transfer from ${fromWallet.name}`
+          };
+        }
+        return e;
+      })
+    );
+
+    setAccounts(prev =>
+      prev.map(acc => {
+        let balance = acc.currentBalance;
+        // undo the old transfer
+        if (acc.id === legs.out.walletId) balance += legs.out.amount;
+        if (acc.id === legs.in.walletId) balance -= legs.in.amount;
+        // apply the new one
+        if (acc.id === data.fromWalletId) balance -= data.amount;
+        if (acc.id === data.toWalletId) balance += data.amount;
         return balance === acc.currentBalance ? acc : { ...acc, currentBalance: balance };
       })
     );
@@ -707,6 +781,10 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
         walletGroupOrder
       )
     );
+  };
+
+  const setFeeRates = (rates: FeeRates) => {
+    setSettings(prev => ({ ...prev, feeRates: normalizeFeeRates(rates) }));
   };
 
   // Move a wallet up/down inside its own section
@@ -991,6 +1069,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
         accountToEdit,
         setAccountToEdit,
         walletGroupOrder,
+        setFeeRates,
         expenseToEdit,
         setExpenseToEdit,
         setSelectedAccountForDetails,
@@ -1019,6 +1098,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
         addExpense,
         deleteExpense,
         updateExpense,
+        getTransferLegs,
+        updateTransfer,
         addAccount,
         deleteAccount,
         updateAccount,

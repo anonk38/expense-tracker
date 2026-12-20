@@ -62,6 +62,14 @@ export interface BudgetSettings {
   customEndDate?: string;
 }
 
+export type FeeKind = 'percent' | 'flat';
+export interface FeeRule {
+  kind: FeeKind;
+  value: number;        // percent of the amount, or a flat amount
+  freeUpTo?: number;    // no charge when the amount is at or below this
+}
+export type FeeRates = Record<string, FeeRule>; // key: "<provider>:<transactionType>"
+
 export interface AppSettings {
   isDarkMode: boolean;
   hideBalance: boolean;
@@ -69,6 +77,7 @@ export interface AppSettings {
   pinLock: string | null;
   budget: BudgetSettings;
   walletGroupOrder?: AccountType[]; // order of the wallet sections on the Wallets page
+  feeRates?: FeeRates;              // mobile banking charge rates (editable in Settings)
 }
 
 export interface CategoryInfo {

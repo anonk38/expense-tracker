@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { Wallet, TrendingUp, TrendingDown, Sparkles, Plus, Utensils, ShoppingBag, Car, Film, Activity, Zap, FolderOpen } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
+import { TransactionActions } from '../common/TransactionActions';
 
 export const HomeScreen: React.FC = () => {
   const {
@@ -10,7 +11,9 @@ export const HomeScreen: React.FC = () => {
     settings,
     setIsAddExpenseOpen,
     setIsAddAccountOpen,
-    setIsTransferOpen
+    setIsTransferOpen,
+    setExpenseToEdit,
+    setActiveTab
   } = useApp();
 
   const currency = settings.currency || '৳';
@@ -241,8 +244,8 @@ export const HomeScreen: React.FC = () => {
               const isIncome = exp.type === 'INCOME';
 
               return (
-                <div key={exp.id} className="py-3 flex items-center justify-between hover:bg-white/10 dark:hover:bg-white/5 px-3 rounded-xl transition-colors">
-                  <div className="flex items-center space-x-3.5">
+                <div key={exp.id} onClick={() => setExpenseToEdit(exp)} className="py-3 flex items-center justify-between gap-2 hover:bg-white/10 dark:hover:bg-white/5 px-2 sm:px-3 rounded-xl transition-colors cursor-pointer">
+                  <div className="flex items-center space-x-3 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                         isIncome ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30' : 'bg-[#EA3B35]/15 text-[#EA3B35] border border-[#EA3B35]/30'
@@ -252,7 +255,7 @@ export const HomeScreen: React.FC = () => {
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-primary-var">{exp.title}</div>
-                      <div className="flex items-center space-x-2 text-xs text-secondary-var">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary-var">
                         <span>{exp.category}</span>
                         <span>•</span>
                         <span className="px-1.5 py-0.5 rounded glass-chip" style={{ color: acc?.colorHex || 'var(--text-primary)' }}>
@@ -264,13 +267,25 @@ export const HomeScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className={`text-sm font-bold ${isIncome ? 'text-emerald-500' : 'text-[#EA3B35]'}`}>
-                    {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
+                  <div className="flex items-center space-x-1 shrink-0">
+                    <div className={`text-sm font-bold mr-1 ${isIncome ? 'text-emerald-500' : 'text-[#EA3B35]'}`}>
+                      {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
+                    </div>
+                    <TransactionActions expense={exp} />
                   </div>
                 </div>
               );
             })}
           </div>
+        )}
+
+        {expenses.length > 5 && (
+          <button
+            onClick={() => setActiveTab('history')}
+            className="w-full py-2.5 rounded-xl glass-btn-secondary text-xs font-bold cursor-pointer"
+          >
+            View all {expenses.length} transactions
+          </button>
         )}
       </div>
     </div>

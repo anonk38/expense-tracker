@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, ArrowRightLeft, Calculator } from 'lucide-react';
 import { evaluateMathExpression } from '../../utils/mathEvaluator';
+import { MobileFeeFields, useMobileFee } from '../common/MobileFeeFields';
 
 export const TransferModal: React.FC = () => {
   const {
@@ -9,6 +10,7 @@ export const TransferModal: React.FC = () => {
     setIsTransferOpen,
     accounts,
     transferFunds,
+    addExpense,
     settings
   } = useApp();
 
@@ -17,9 +19,10 @@ export const TransferModal: React.FC = () => {
   const [amountInput, setAmountInput] = useState<string>('');
   const [note, setNote] = useState<string>('');
 
-  if (!isTransferOpen) return null;
-
   const mathResult = evaluateMathExpression(amountInput);
+  const mf = useMobileFee(accounts.find(a => a.id === fromWalletId), mathResult.isValid ? mathResult.value : 0);
+
+  if (!isTransferOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,6 +30,22 @@ export const TransferModal: React.FC = () => {
 
     const ok = transferFunds(fromWalletId, toWalletId, mathResult.value, note);
     if (ok) {
+      // Cash out / NPSB / send money charge, taken from the source wallet
+      if (mf.txType !== 'none' && mf.fee > 0) {
+        const toName = accounts.find(a => a.id === toWalletId)?.name || 'wallet';
+        addExpense({
+          title: mf.title,
+          amount: mf.fee,
+          type: 'EXPENSE',
+          category: 'Fees & Charges',
+          categoryIcon: 'Banknote',
+          walletId: fromWalletId,
+          date: new Date().toISOString(),
+          tags: ['mobile-banking', 'fee'],
+          note: `Charge for transfer to ${toName}`
+        });
+      }
+      mf.reset();
       setAmountInput('');
       setNote('');
       setIsTransferOpen(false);
@@ -101,6 +120,8 @@ export const TransferModal: React.FC = () => {
               className="w-full glass-input rounded-xl px-4 py-2.5 text-sm text-primary-var font-mono focus:outline-none"
             />
           </div>
+
+          <MobileFeeFields mf={mf} amount={mathResult.isValid ? mathResult.value : 0} />
 
           <div className="space-y-1">
             <label className="text-xs font-medium text-secondary-var">Transfer Note (Optional)</label>

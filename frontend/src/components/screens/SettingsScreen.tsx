@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AccountSection } from './AccountSection';
+import { FeeSettings } from './FeeSettings';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../version';
 import { Settings, Lock, Database, CheckCircle2, User, Trash2, Coins, Sparkles } from 'lucide-react';
 
@@ -82,6 +83,8 @@ export const SettingsScreen: React.FC = () => {
       )}
 
       <AccountSection />
+
+      <FeeSettings />
 
       {/* Section 1: User Profile Settings */}
       <div className="p-6 rounded-2xl glass-card border border-theme space-y-4">

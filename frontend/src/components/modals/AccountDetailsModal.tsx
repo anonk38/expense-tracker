@@ -2,6 +2,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Wallet, TrendingUp, TrendingDown, History, Plus, ArrowRightLeft, Pencil } from 'lucide-react';
 import { getTypeInfo } from '../../utils/walletTypes';
+import { TransactionActions } from '../common/TransactionActions';
 
 export const AccountDetailsModal: React.FC = () => {
   const {
@@ -131,7 +132,7 @@ export const AccountDetailsModal: React.FC = () => {
               No transactions recorded for this wallet yet.
             </div>
           ) : (
-            <div className="max-h-48 overflow-y-auto divide-y divide-theme pr-1">
+            <div className="max-h-60 overflow-y-auto divide-y divide-theme pr-1">
               {walletExpenses.map(exp => {
                 const isIncome = exp.type === 'INCOME';
                 return (
@@ -148,8 +149,11 @@ export const AccountDetailsModal: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className={`text-xs font-bold ${isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
-                      {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
+                    <div className="flex items-center space-x-1">
+                      <div className={`text-xs font-bold ${isIncome ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
+                      </div>
+                      <TransactionActions expense={exp} onBeforeEdit={() => setSelectedAccountForDetails(null)} />
                     </div>
                   </div>
                 );

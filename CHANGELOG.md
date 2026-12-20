@@ -6,10 +6,85 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB) for bKash, Nagad, Rocket, Upay, editable rates |
+| **Version 4** | Edit / delete transactions from every screen (Home, History, wallet details), editable transfers, delete inside the edit form |
 | **Version 3** | Edit and reorder wallets, mobile banking (bKash, Nagad, Rocket, Upay), DPS, rearrangeable wallet sections |
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 5
+
+### New
+- **Automatic mobile banking charges.** When the selected wallet is a *Mobile Banking* wallet (bKash, Nagad, Rocket,
+  Upay or other), the *Log Transaction* form and the *Transfer* form show a **transaction type** box:
+  *Send Money*, *Cash Out* (agent / app, Priyo agent, USSD or ATM, depending on the provider) and *NPSB / Bank transfer*.
+  Pick one and the charge is calculated from the amount and saved as a **separate expense** in the category
+  **Fees & Charges**, taken from the same wallet. You see "Total leaving the wallet" before you save.
+- **The charge can be overwritten** in the form if your actual charge was different (for example a Priyo number, a bundle,
+  or a promotion).
+- **Editable rates.** Settings has a new *Mobile Banking Charges* section with every rate (% of the amount, or a flat amount per
+  transaction), and a "Defaults" button. The rates sync with your account.
+- For a cash out into your cash wallet or an NPSB transfer to your bank, use **Transfer Funds** from the mobile banking wallet:
+  the transfer moves the money and the charge is added as its own expense.
+- The charge is an ordinary transaction, so it can be edited or deleted like any other.
+
+### Default rates (percent of the amount unless stated; check your provider and edit if needed)
+| Provider | Send Money | Cash Out | Other cash out | NPSB / bank transfer |
+|---|---|---|---|---|
+| bKash | Tk 5 (free up to Tk 50) | 1.85% agent | 1.395% Priyo agent, 1.49% ATM | 0.85% |
+| Nagad | Tk 5 | 1.25% app | 1.5% USSD | 1.5% |
+| Rocket | free | 1.8% agent | 0.9% DBBL ATM | 0.85% |
+| Upay | free | 1.4% agent | 0.8% ATM | 0.85% |
+| Other | free | 1.8% | | 0.85% |
+
+Rates come from published tariffs and news reports and may be out of date; Rocket and Upay figures are the least certain.
+bKash Send Money is free to your five "Priyo" numbers up to Tk 25,000 per month, so set the charge to 0 in that case.
+
+### Before → After
+| Area | Before (Version 4) | After (Version 5) |
+|---|---|---|
+| bKash / Nagad charges | Had to be calculated and entered by hand as a separate expense | Chosen from a list, calculated and saved automatically |
+| Different charges per operation | Not supported | Send Money, Cash Out (several kinds), NPSB each have their own rate |
+| Rates | None | Editable in Settings, synced |
+| Two entries added at once | Possible duplicate ids | Every transaction now gets a unique id |
+
+### Notes for upgrading
+- No database change. Existing wallets of type Mobile Banking get the new box automatically; wallets created as "Bank"
+  with a bKash name do not (edit the wallet and change its type to Mobile Banking).
+
+---
+
+## Version 4
+
+### Why this release
+In Version 2 the edit and delete buttons were added only to the *History* page. The *Home* page (Recent Transactions)
+and the wallet details window had no buttons at all, and transfers could not be edited. Version 4 puts edit and delete
+everywhere a transaction is shown.
+
+### New
+- **Edit and delete on every screen:** Recent Transactions on Home, History, and the transaction list inside a wallet's
+  details window. Each row has a pencil (edit) and a trash can (delete). **Tapping a row opens the edit form.**
+- **Edit transfers.** Change the *from* wallet, the *to* wallet, the amount, date/time and note. Both sides of the
+  transfer and both wallet balances are updated together.
+- **Delete from inside the edit form** (red trash button), after a confirmation.
+- Home shows a "View all transactions" button when there are more than 5.
+- Every transaction field can be changed: title, amount (maths allowed), income/expense, category, wallet
+  ("which account I paid from"), date and time, tags and note.
+
+### Before → After
+| Area | Before (Version 3) | After (Version 4) |
+|---|---|---|
+| Home: Recent Transactions | No edit or delete | Edit, delete, tap-to-edit |
+| Wallet details list | No edit or delete | Edit and delete per row |
+| Transfers | Could only be deleted | Can be edited (wallets, amount, date, note) |
+| Delete | Only via the History list | Also inside the edit form |
+
+### Notes for upgrading
+- No database change; deploy as usual (see README). After the update, Settings shows "Version 4" at the bottom.
+  If it still shows an older number (or none), the old site is still being served: rebuild, `git pull`, Reload.
 
 ---
 

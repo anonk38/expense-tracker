@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { evaluateMathExpression } from '../../utils/mathEvaluator';
+import { MobileFeeFields, useMobileFee } from '../common/MobileFeeFields';
 import { X, Plus, TrendingUp, TrendingDown, Calculator, Utensils, ShoppingBag, Car, Film, Activity, Zap, Briefcase, Landmark, Tag, Sparkles, FolderPlus, Check } from 'lucide-react';
 
 export const AddExpenseModal: React.FC = () => {
@@ -29,9 +30,12 @@ export const AddExpenseModal: React.FC = () => {
   const [isAddingCustomCat, setIsAddingCustomCat] = useState<boolean>(false);
   const [customCatName, setCustomCatName] = useState<string>('');
 
+  const amountPreview = evaluateMathExpression(amountInput);
+  const mf = useMobileFee(accounts.find(a => a.id === walletId), amountPreview.isValid ? amountPreview.value : 0);
+
   if (!isAddExpenseOpen) return null;
 
-  const mathResult = evaluateMathExpression(amountInput);
+  const mathResult = amountPreview;
 
   const defaultExpenseCategories = [
     { name: 'Food', icon: Utensils },
@@ -89,6 +93,22 @@ export const AddExpenseModal: React.FC = () => {
       tags,
       note: note.trim()
     });
+
+    // Mobile banking charge (send money / cash out / NPSB) as its own expense
+    if (type === 'EXPENSE' && mf.txType !== 'none' && mf.fee > 0) {
+      addExpense({
+        title: mf.title,
+        amount: mf.fee,
+        type: 'EXPENSE',
+        category: 'Fees & Charges',
+        categoryIcon: 'Banknote',
+        walletId,
+        date: new Date(date).toISOString(),
+        tags: ['mobile-banking', 'fee'],
+        note: `Charge for: ${title.trim()}`
+      });
+    }
+    mf.reset();
 
     setTitle('');
     setAmountInput('');
@@ -327,6 +347,8 @@ export const AddExpenseModal: React.FC = () => {
               />
             </div>
           </div>
+
+          {type === 'EXPENSE' && <MobileFeeFields mf={mf} amount={mathResult.isValid ? mathResult.value : 0} />}
 
           <button
             type="submit"

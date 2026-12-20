@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-3-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-5-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 3** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 5** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -39,9 +39,11 @@ Works on iPhone and laptop with the same data.
   Each section shows its own total.
 
 **Transactions**
+- **Mobile banking charges added automatically:** choose *Send Money*, *Cash Out* or *NPSB* on a bKash / Nagad / Rocket / Upay wallet
+  and the charge is saved as a separate expense (rates editable in Settings, see below).
 - Income and expenses with categories, tags, notes, dates; the amount field accepts maths (`120*3+50`).
-- **Edit and delete** any transaction, including moving it to a different wallet. Balances are recalculated.
-- Transfers between wallets (deleting a transfer removes both sides).
+- **Edit and delete** any transaction from Home, History or a wallet's details (pencil / trash buttons, or tap the row), including moving it to a different wallet. Balances are recalculated.
+- Transfers between wallets, which can also be edited (wallets, amount, date, note) or deleted (both sides together).
 - Search and filter by type, category, wallet and date range.
 
 **Planning and insight**
@@ -153,6 +155,19 @@ Optional environment variables (set them in the WSGI file):
 | `PUT /api/state` | Save the ledger (rejected with 409 if another device saved first) |
 | `GET /api/health` | Health check, returns the app version |
 
+## Mobile banking charges
+
+Select a Mobile Banking wallet in **Log Transaction** or **Transfer Funds** and a *transaction type* box appears.
+The charge is calculated from the amount, can be overwritten, and is saved as an expense in **Fees & Charges**.
+Default rates (editable in *Settings → Mobile Banking Charges*; operators change them, so check your provider):
+
+| Provider | Send Money | Cash Out | NPSB / bank |
+|---|---|---|---|
+| bKash | Tk 5 (free up to Tk 50) | 1.85% agent, 1.395% Priyo agent, 1.49% ATM | 0.85% |
+| Nagad | Tk 5 | 1.25% app, 1.5% USSD | 1.5% |
+| Rocket | free | 1.8% agent, 0.9% ATM | 0.85% |
+| Upay | free | 1.4% agent, 0.8% ATM | 0.85% |
+
 ## Security and backups
 
 - Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite cookie; 8 wrong passwords lock a
@@ -164,6 +179,8 @@ Optional environment variables (set them in the WSGI file):
 
 | Version | Summary |
 |---|---|
+| **5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB), editable rates |
+| **4** | Edit / delete transactions on every screen, editable transfers |
 | **3** | Edit and reorder wallets, mobile banking (bKash, Nagad, Rocket, Upay), DPS, rearrangeable sections |
 | **2** | Edit and delete transactions |
 | **1** | Flask + SQLite backend, login, device sync, phone app |

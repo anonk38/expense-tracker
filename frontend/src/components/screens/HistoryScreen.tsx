@@ -194,7 +194,7 @@ export const HistoryScreen: React.FC = () => {
               const isIncome = exp.type === 'INCOME';
 
               return (
-                <div key={exp.id} className="py-3.5 flex items-center justify-between gap-2 hover:bg-white/10 dark:hover:bg-white/5 px-2 sm:px-3 rounded-xl transition-colors">
+                <div key={exp.id} onClick={() => setExpenseToEdit(exp)} className="py-3.5 flex items-center justify-between gap-2 hover:bg-white/10 dark:hover:bg-white/5 px-2 sm:px-3 rounded-xl transition-colors cursor-pointer">
                   <div className="flex items-center space-x-3 min-w-0">
                     <div
                       className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${
@@ -217,21 +217,19 @@ export const HistoryScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-1 sm:space-x-2 shrink-0">
+                  <div className="flex items-center space-x-1 sm:space-x-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                     <div className={`text-sm font-bold mr-1 ${isIncome ? 'text-emerald-500' : 'text-[#EA3B35]'}`}>
                       {isIncome ? '+' : '-'} {formatAmount(exp.amount)}
                     </div>
 
-                    {exp.category !== 'Transfer' && (
-                      <button
-                        onClick={() => setExpenseToEdit(exp)}
-                        className="p-2 rounded-lg text-secondary-var hover:text-primary-var hover:bg-white/10 transition-colors cursor-pointer"
-                        title="Edit Transaction"
-                        aria-label="Edit transaction"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                    )}
+                    <button
+                      onClick={() => setExpenseToEdit(exp)}
+                      className="p-2 rounded-lg text-secondary-var hover:text-primary-var hover:bg-white/10 transition-colors cursor-pointer"
+                      title="Edit Transaction"
+                      aria-label="Edit transaction"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
 
                     <button
                       onClick={() => {

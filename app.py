@@ -27,7 +27,7 @@ from functools import wraps
 from flask import Flask, g, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_VERSION = "6.0.0"  # Version 6 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
+APP_VERSION = "7.0.0"  # Version 7 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 STATIC_DIR = os.path.join(BASE_DIR, "static_dist")

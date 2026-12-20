@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-6-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-7-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 6** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 7** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -180,6 +180,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 | Version | Summary |
 |---|---|
+| **7** | Phone layout fixes in the Log Transaction form |
 | **6** | Charge box for every bKash / Nagad / Rocket / Upay wallet; add a charge to an already logged transaction |
 | **5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB), editable rates |
 | **4** | Edit / delete transactions on every screen, editable transfers |

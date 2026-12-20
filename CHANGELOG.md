@@ -6,6 +6,7 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 7** | Phone layout fixes in the Log Transaction form (date / tags overlap, cut-off category names) |
 | **Version 6** | Charge box now appears for every bKash / Nagad / Rocket / Upay wallet, and charges can be added to transactions you already logged |
 | **Version 5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB) for bKash, Nagad, Rocket, Upay, editable rates |
 | **Version 4** | Edit / delete transactions from every screen (Home, History, wallet details), editable transfers, delete inside the edit form |
@@ -13,6 +14,21 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 7
+
+### Fixed
+- **Log Transaction on a phone:** the *Date & Time* box overlapped the *Tags* box, and category names were cut off
+  ("Sho...", "Tra..."). On narrow screens the date and tags now sit on separate lines and categories are shown in
+  2-3 columns, so the full names are readable. Date/time inputs can no longer overflow their column on iPhone.
+
+### Before → After
+| Area | Before (Version 6) | After (Version 7) |
+|---|---|---|
+| Date & Time / Tags on iPhone | Overlapping | Stacked, fully visible |
+| Category chips on iPhone | 4 per row, names cut off | 2-3 per row, full names |
 
 ---
 

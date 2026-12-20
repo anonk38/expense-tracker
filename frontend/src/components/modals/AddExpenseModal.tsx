@@ -262,7 +262,7 @@ export const AddExpenseModal: React.FC = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-4 gap-2 max-h-36 overflow-y-auto pr-1">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto pr-1">
               {baseCategories.map(cat => {
                 const Icon = cat.icon;
                 const isSelected = category === cat.name;
@@ -325,7 +325,7 @@ export const AddExpenseModal: React.FC = () => {
           </div>
 
           {/* Date & Tags */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-xs font-medium text-secondary-var">Date & Time</label>
               <input

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Save, Calculator, Trash2, ArrowRightLeft } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { evaluateMathExpression } from '../../utils/mathEvaluator';
+import { MobileFeeFields, useMobileFee } from '../common/MobileFeeFields';
 import type { Expense } from '../../types';
 
 const EXPENSE_CATEGORIES = ['Food', 'Shopping', 'Travel', 'Bills', 'Health', 'Utilities'];
@@ -14,7 +15,7 @@ const toLocalInput = (iso: string): string => {
 };
 
 const EditForm: React.FC<{ expense: Expense }> = ({ expense }) => {
-  const { accounts, customCategories, updateExpense, setExpenseToEdit, deleteExpense, requestDeleteConfirmation } = useApp();
+  const { accounts, customCategories, updateExpense, addExpense, setExpenseToEdit, deleteExpense, requestDeleteConfirmation } = useApp();
 
   const [title, setTitle] = useState(expense.title);
   const [amountInput, setAmountInput] = useState(String(expense.amount));
@@ -27,6 +28,7 @@ const EditForm: React.FC<{ expense: Expense }> = ({ expense }) => {
 
   const mathResult = evaluateMathExpression(amountInput);
   const canSave = title.trim().length > 0 && mathResult.isValid && mathResult.value > 0;
+  const mf = useMobileFee(accounts.find(a => a.id === walletId), mathResult.isValid ? mathResult.value : 0);
 
   const options = Array.from(
     new Set([
@@ -63,6 +65,20 @@ const EditForm: React.FC<{ expense: Expense }> = ({ expense }) => {
       tags: tagsInput.split(',').map(t => t.trim()).filter(t => t.length > 0),
       note: note.trim()
     });
+    // Optional: add the Send Money / Cash Out / NPSB charge for a transaction that was logged earlier
+    if (type === 'EXPENSE' && mf.txType !== 'none' && mf.fee > 0) {
+      addExpense({
+        title: mf.title,
+        amount: mf.fee,
+        type: 'EXPENSE',
+        category: 'Fees & Charges',
+        categoryIcon: 'Banknote',
+        walletId,
+        date: new Date(date).toISOString(),
+        tags: ['mobile-banking', 'fee'],
+        note: `Charge for: ${title.trim()}`
+      });
+    }
     close();
   };
 
@@ -178,6 +194,8 @@ const EditForm: React.FC<{ expense: Expense }> = ({ expense }) => {
             />
           </div>
         </div>
+
+        {type === 'EXPENSE' && <MobileFeeFields mf={mf} amount={mathResult.isValid ? mathResult.value : 0} editMode />}
 
         <div className="flex gap-3 pt-1">
           <button

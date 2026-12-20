@@ -6,12 +6,37 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 6** | Charge box now appears for every bKash / Nagad / Rocket / Upay wallet, and charges can be added to transactions you already logged |
 | **Version 5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB) for bKash, Nagad, Rocket, Upay, editable rates |
 | **Version 4** | Edit / delete transactions from every screen (Home, History, wallet details), editable transfers, delete inside the edit form |
 | **Version 3** | Edit and reorder wallets, mobile banking (bKash, Nagad, Rocket, Upay), DPS, rearrangeable wallet sections |
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 6
+
+### Fixed
+- **The Send Money / Cash Out / NPSB box did not appear** for a wallet such as "Nagad" that had been created as a *Bank*
+  (or any other type) wallet in an earlier version. In Version 5 the box was shown only for wallets of type *Mobile Banking*.
+  Now it appears for every wallet of type Mobile Banking, **and** for any wallet whose name or provider is
+  bKash, Nagad, Rocket or Upay (also in Bengali: বিকাশ, নগদ, রকেট), whatever its type.
+
+### New
+- **Add the charge to a transaction you already logged.** Open the transaction with the pencil button; a box with the
+  provider's transaction types appears. Pick one, check the charge, press *Save changes*; the charge is added as a separate
+  expense in "Fees & Charges". Useful for entries made before the charge feature existed.
+
+### Before → After
+| Area | Before (Version 5) | After (Version 6) |
+|---|---|---|
+| Wallet named "Nagad" but typed as Bank | No charge box | Charge box shown |
+| Transaction logged earlier (no charge) | Charge had to be typed in by hand | Added from the edit form |
+
+### Notes for upgrading
+- No database change. Tip: for the cleanest result also set such a wallet's type to *Mobile Banking* (pencil button on the wallet).
 
 ---
 

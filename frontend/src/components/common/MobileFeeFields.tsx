@@ -26,7 +26,15 @@ export const useMobileFee = (wallet: Account | undefined, amount: number): Mobil
   const { settings } = useApp();
   const rates = useMemo(() => normalizeFeeRates(settings.feeRates), [settings.feeRates]);
   const currency = settings.currency || '৳';
-  const provider: ProviderKey | null = wallet && wallet.cardType === 'mobile' ? detectProvider(wallet) : null;
+  // A "Mobile Banking" wallet always qualifies; any other wallet qualifies when its name or provider is bKash / Nagad / Rocket / Upay.
+  const detected = wallet ? detectProvider(wallet) : null;
+  const provider: ProviderKey | null = wallet
+    ? wallet.cardType === 'mobile'
+      ? detected
+      : detected !== 'other'
+        ? detected
+        : null
+    : null;
 
   const [txType, setTxTypeState] = useState<MfsTxType | 'none'>('none');
   const [override, setOverride] = useState<string | null>(null);
@@ -65,7 +73,7 @@ export const useMobileFee = (wallet: Account | undefined, amount: number): Mobil
 };
 
 /** The "Mobile banking charge" box shown inside the transaction and transfer forms. */
-export const MobileFeeFields: React.FC<{ mf: MobileFeeState; amount: number }> = ({ mf, amount }) => {
+export const MobileFeeFields: React.FC<{ mf: MobileFeeState; amount: number; editMode?: boolean }> = ({ mf, amount, editMode }) => {
   const { settings } = useApp();
   const currency = settings.currency || '৳';
   if (!mf.provider) return null;
@@ -76,7 +84,11 @@ export const MobileFeeFields: React.FC<{ mf: MobileFeeState; amount: number }> =
     <div className="p-3 rounded-xl glass-card border border-theme space-y-2.5">
       <label className="text-xs font-semibold text-secondary-var flex items-center space-x-1.5">
         <Smartphone className="w-3.5 h-3.5 text-[#EA3B35]" />
-        <span>{mf.providerLabel} transaction type (adds the charge automatically)</span>
+        <span>
+          {editMode
+            ? `${mf.providerLabel}: add the charge for this transaction (saved as a separate expense)`
+            : `${mf.providerLabel} transaction type (adds the charge automatically)`}
+        </span>
       </label>
 
       <select

@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-5-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-6-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 5** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 6** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -157,7 +157,8 @@ Optional environment variables (set them in the WSGI file):
 
 ## Mobile banking charges
 
-Select a Mobile Banking wallet in **Log Transaction** or **Transfer Funds** and a *transaction type* box appears.
+Select a Mobile Banking wallet (or any wallet named bKash, Nagad, Rocket or Upay) in **Log Transaction** or **Transfer Funds**
+and a *transaction type* box appears. For a transaction you already logged, open it with the pencil button and add the charge there.
 The charge is calculated from the amount, can be overwritten, and is saved as an expense in **Fees & Charges**.
 Default rates (editable in *Settings → Mobile Banking Charges*; operators change them, so check your provider):
 
@@ -179,6 +180,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 | Version | Summary |
 |---|---|
+| **6** | Charge box for every bKash / Nagad / Rocket / Upay wallet; add a charge to an already logged transaction |
 | **5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB), editable rates |
 | **4** | Edit / delete transactions on every screen, editable transfers |
 | **3** | Edit and reorder wallets, mobile banking (bKash, Nagad, Rocket, Upay), DPS, rearrangeable sections |

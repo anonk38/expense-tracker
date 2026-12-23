@@ -562,16 +562,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     setSettings(prev => ({ ...prev, currency: currencySymbol }));
   };
 
-  // IPC listener for Quick Add shortcut (Ctrl+Alt+E)
-  useEffect(() => {
-    if (window.electronAPI) {
-      const cleanup = window.electronAPI.onQuickAdd(() => {
-        setIsAddExpenseOpen(true);
-      });
-      return cleanup;
-    }
-  }, []);
-
   const triggerConfetti = () => {
     confetti({
       particleCount: 80,
@@ -1024,7 +1014,17 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
     if (backup.expenses) setExpenses(backup.expenses);
     if (backup.plannedTransactions) setPlannedTransactions(backup.plannedTransactions);
     if (backup.debtsDues) setDebtsDues(backup.debtsDues);
-    if (backup.settings) setSettings(backup.settings);
+    if (backup.settings) {
+      // Only business settings come from a backup file. PIN lock, theme and privacy mask stay as set on this device.
+      const b = backup.settings;
+      setSettings(prev => ({
+        ...prev,
+        currency: typeof b.currency === 'string' && b.currency.length <= 4 ? b.currency : prev.currency,
+        budget: b.budget && typeof b.budget === 'object' ? b.budget : prev.budget,
+        walletGroupOrder: normalizeGroupOrder(b.walletGroupOrder),
+        feeRates: normalizeFeeRates(b.feeRates)
+      }));
+    }
     triggerConfetti();
   };
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { createJSONBackup, parseJSONBackup, generateCSVContent, generatePDFReport } from '../../utils/exportImport';
+import { createJSONBackup, parseJSONBackup, generateCSVContent, generatePDFReport, MAX_BACKUP_BYTES } from '../../utils/exportImport';
 import { X, Database, Download, Upload, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const ExportImportModal: React.FC = () => {
@@ -19,98 +19,57 @@ export const ExportImportModal: React.FC = () => {
 
   if (!isExportImportOpen) return null;
 
-  // 1. Export JSON Backup
-  const handleExportJSON = async () => {
-    const jsonStr = createJSONBackup(accounts, expenses, plannedTransactions, debtsDues, settings);
-
-    if (window.electronAPI) {
-      const res = await window.electronAPI.saveFile('expense_tracker_backup.json', jsonStr, [
-        { name: 'JSON Backup', extensions: ['json'] }
-      ]);
-
-      if (res.success) {
-        setStatusMessage({ type: 'success', text: `Backup exported successfully to ${res.filePath}` });
-      }
-    } else {
-      // Web Fallback download
-      const blob = new Blob([jsonStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'expense_tracker_backup.json';
-      a.click();
-      setStatusMessage({ type: 'success', text: 'Backup downloaded as expense_tracker_backup.json' });
-    }
+  const download = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  // 2. Import JSON Backup
-  const handleImportJSON = async () => {
-    let jsonStr = '';
+  // 1. Export JSON Backup
+  const handleExportJSON = () => {
+    const jsonStr = createJSONBackup(accounts, expenses, plannedTransactions, debtsDues, settings);
+    download(jsonStr, 'expense_tracker_backup.json', 'application/json');
+    setStatusMessage({ type: 'success', text: 'Backup downloaded as expense_tracker_backup.json' });
+  };
 
-    if (window.electronAPI) {
-      const res = await window.electronAPI.openFile([{ name: 'JSON Backup', extensions: ['json'] }]);
-      if (res.success && res.content) {
-        jsonStr = res.content;
-      } else {
+  // 2. Import JSON Backup (the file is validated before anything is imported)
+  const handleImportJSON = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      if (file.size > MAX_BACKUP_BYTES) {
+        setStatusMessage({ type: 'error', text: 'File is too large (maximum 5 MB)' });
         return;
       }
-    } else {
-      // Browser file input fallback
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json';
-      input.onchange = (e: any) => {
-        const file = e.target.files[0];
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            const content = event.target?.result as string;
-            const backup = parseJSONBackup(content);
-            if (backup) {
-              importBackupData(backup);
-              setStatusMessage({ type: 'success', text: 'Backup data imported successfully!' });
-            } else {
-              setStatusMessage({ type: 'error', text: 'Invalid backup file format' });
-            }
-          };
-          reader.readAsText(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const backup = parseJSONBackup(String(reader.result || ''));
+        if (backup) {
+          importBackupData(backup);
+          setStatusMessage({ type: 'success', text: 'Backup data imported successfully!' });
+        } else {
+          setStatusMessage({ type: 'error', text: 'Invalid backup file format' });
         }
       };
-      input.click();
-      return;
-    }
-
-    if (jsonStr) {
-      const backup = parseJSONBackup(jsonStr);
-      if (backup) {
-        importBackupData(backup);
-        setStatusMessage({ type: 'success', text: 'Backup data imported successfully!' });
-      } else {
-        setStatusMessage({ type: 'error', text: 'Failed to parse JSON backup' });
-      }
-    }
+      reader.onerror = () => setStatusMessage({ type: 'error', text: 'Could not read the file' });
+      reader.readAsText(file);
+    };
+    input.click();
   };
 
   // 3. Export CSV
-  const handleExportCSV = async () => {
-    const csvContent = generateCSVContent(expenses, accounts);
-
-    if (window.electronAPI) {
-      const res = await window.electronAPI.saveFile('expenses_ledger.csv', csvContent, [
-        { name: 'CSV File', extensions: ['csv'] }
-      ]);
-      if (res.success) {
-        setStatusMessage({ type: 'success', text: `CSV exported to ${res.filePath}` });
-      }
-    } else {
-      const blob = new Blob([csvContent], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'expenses_ledger.csv';
-      a.click();
-      setStatusMessage({ type: 'success', text: 'CSV ledger downloaded' });
-    }
+  const handleExportCSV = () => {
+    download(generateCSVContent(expenses, accounts), 'expenses_ledger.csv', 'text/csv;charset=utf-8');
+    setStatusMessage({ type: 'success', text: 'CSV ledger downloaded' });
   };
 
   // 4. Export PDF Financial Report

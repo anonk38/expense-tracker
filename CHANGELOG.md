@@ -6,6 +6,7 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 8** | Security hardening from the 18-point audit: strict headers + CSP, rate limits, safer login/sessions, validated imports, no eval, removed unused library |
 | **Version 7** | Phone layout fixes in the Log Transaction form (date / tags overlap, cut-off category names) |
 | **Version 6** | Charge box now appears for every bKash / Nagad / Rocket / Upay wallet, and charges can be added to transactions you already logged |
 | **Version 5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB) for bKash, Nagad, Rocket, Upay, editable rates |
@@ -14,6 +15,47 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 8
+
+Full security audit against the 18-point checklist (see [SECURITY.md](SECURITY.md)). No feature was removed.
+
+### Security fixes
+- **No more `new Function()` in the amount field.** The maths in the amount box is now evaluated by a small safe parser, so typed
+  text can never run as code. (Side effect: odd inputs such as `2)//1`, which the old code accepted by accident, are now rejected.)
+- **Strict security headers:** Content-Security-Policy, HSTS, X-Frame-Options, Permissions-Policy, Cross-Origin policies.
+- **Login hardening:** equal timing for unknown users and wrong passwords, per-IP and per-username limits, common/short/long
+  passwords refused, sessions of other devices end when the password is changed, `__Host-` Secure session cookie.
+- **CSRF / CORS:** write requests must now also come from the same origin (`Origin` header checked).
+- **Rate limits** on the API, sign-up, saving and password change.
+- **Validated input:** ledger structure and size limits on the server; backup files are size-limited and every record is
+  cleaned before import. Importing a backup no longer overwrites this device's PIN lock, theme or privacy setting.
+- **CSV export** neutralises spreadsheet formulas (`=`, `+`, `-`, `@`) and now opens Bengali text correctly in Excel.
+- **Errors never leak details:** unexpected errors are logged on the server and shown as "Server error". Debug mode is forced off.
+- **Files and database:** dot-files are never served, database file mode 600, folder mode 700, foreign keys on, automatic
+  upgrade of older databases.
+- **Clean-up and updates:** removed the `xlsx` library (known vulnerabilities, only used to write CSV) and the leftover desktop
+  code; added Dependabot for weekly dependency updates; added `SECURITY.md`.
+
+### Before → After
+| Area | Before (Version 7) | After (Version 8) |
+|---|---|---|
+| Amount field | Ran typed text through `new Function()` | Safe parser, no code execution |
+| Browser protection | Basic headers | + Content-Security-Policy, HSTS, Permissions-Policy, COOP/CORP |
+| Login | Per-username lock | + per-IP limit, equal timing, weak-password check, other devices signed out on password change |
+| Cross-site requests | Custom header only | + `Origin` must match the site |
+| Backup import | Accepted any JSON with two lists; replaced device settings | Size limit, every record validated; device settings kept |
+| CSV export | Formulas could run in Excel; used the `xlsx` library | Formulas neutralised; own tiny writer, library removed |
+| Errors | Default Flask pages | Generic message, details only in the server log |
+| Dependencies | Manual | Weekly Dependabot updates |
+
+### Notes for upgrading
+- **You will be asked to log in once again** after the update (the session cookie was renamed to `__Host-et_session`).
+- The database upgrades itself on the first start; your data is untouched.
+- Keep **Force HTTPS** on. If something stops working because of the new Content-Security-Policy, set `CSP_DISABLE=1`
+  in the WSGI file as an emergency switch and tell me what broke.
 
 ---
 

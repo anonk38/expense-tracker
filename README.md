@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-7-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-8-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 7** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 8** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -128,7 +128,9 @@ cd frontend && npm install && npm run dev               # app on http://localhos
 
 1. Replace the project files in your repository with the new version and push to GitHub.
 2. Wait for the **Build frontend** action (Actions tab) to finish; it commits the new `static_dist/`.
-3. PythonAnywhere Bash console: `cd ~/expense-tracker-web && git pull`
+3. PythonAnywhere Bash console: `bash ~/deploy.sh` (finds the folder your site runs from, matches it to GitHub, reloads the site
+   and prints a report). Copy `deploy.sh` from this repository to your home folder once: `cp ~/expense-tracker-web/deploy.sh ~/deploy.sh`.
+   Without the script: `cd ~/expense-tracker-web && git pull`
 4. **Web** tab → **Reload**. On iPhone, close and reopen the app once.
 
 Your data is stored on the server in `instance/expense_tracker.db` and is not touched by updates.
@@ -143,6 +145,7 @@ Optional environment variables (set them in the WSGI file):
 | `SECRET_KEY` | Session signing key. If unset, one is generated once into `instance/secret_key`. |
 | `DATABASE_PATH` | Location of the SQLite file (default `instance/expense_tracker.db`). |
 | `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. |
+| `CSP_DISABLE=1` | Emergency switch: turns the Content-Security-Policy header off. |
 
 ## API
 
@@ -171,8 +174,9 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 ## Security and backups
 
-- Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite cookie; 8 wrong passwords lock a
-  username for 10 minutes; mutating requests need a custom header (CSRF protection).
+- Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite `__Host-` cookie; login and API rate limits;
+  strict Content-Security-Policy and security headers; same-origin + CSRF-header checks; validated imports; no `eval`.
+  The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
 - Back up `instance/expense_tracker.db` (download it from the PythonAnywhere Files tab) and use *Export JSON* in the app now and then.
 - Forgot the password? In a Bash console: `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, register again, then import your JSON backup.
 
@@ -180,6 +184,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 | Version | Summary |
 |---|---|
+| **8** | Security hardening (18-point audit), see [SECURITY.md](SECURITY.md) |
 | **7** | Phone layout fixes in the Log Transaction form |
 | **6** | Charge box for every bKash / Nagad / Rocket / Upay wallet; add a charge to an already logged transaction |
 | **5** | Automatic mobile banking charges (Send Money, Cash Out, NPSB), editable rates |

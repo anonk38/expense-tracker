@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-8-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-9-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 8** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 9** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -146,6 +146,7 @@ Optional environment variables (set them in the WSGI file):
 | `DATABASE_PATH` | Location of the SQLite file (default `instance/expense_tracker.db`). |
 | `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. |
 | `CSP_DISABLE=1` | Emergency switch: turns the Content-Security-Policy header off. |
+| `SITE_URL` | Optional full address for link previews, e.g. `https://yourname.pythonanywhere.com` (default: detected). |
 
 ## API
 
@@ -184,6 +185,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 | Version | Summary |
 |---|---|
+| **9** | Link preview card when the site address is shared in WhatsApp / Messenger / Facebook |
 | **8** | Security hardening (18-point audit), see [SECURITY.md](SECURITY.md) |
 | **7** | Phone layout fixes in the Log Transaction form |
 | **6** | Charge box for every bKash / Nagad / Rocket / Upay wallet; add a charge to an already logged transaction |

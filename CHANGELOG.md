@@ -6,6 +6,7 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 9** | Link preview: shows the Expense Tracker card (name + picture) when the site address is shared in WhatsApp, Messenger or Facebook |
 | **Version 8** | Security hardening from the 18-point audit: strict headers + CSP, rate limits, safer login/sessions, validated imports, no eval, removed unused library |
 | **Version 7** | Phone layout fixes in the Log Transaction form (date / tags overlap, cut-off category names) |
 | **Version 6** | Charge box now appears for every bKash / Nagad / Rocket / Upay wallet, and charges can be added to transactions you already logged |
@@ -15,6 +16,34 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 9
+
+### New
+- **Link preview.** When you send the site address in WhatsApp, Messenger, Facebook, Telegram and similar apps, a card with the
+  app name, a short description and a 1200 x 630 picture (logo on the red background) appears under the link. It uses the
+  standard *Open Graph* and *Twitter Card* tags in `index.html`.
+- The server fills in the site's own address (`https://yourname.pythonanywhere.com`) automatically, so the tags work on any domain.
+  You can also fix the address with the optional `SITE_URL` setting.
+- **Kept private on purpose:** the page tells search engines not to list it (`noindex`, `robots.txt`). The preview shows only the
+  app name, description and picture, never any of your data, which stays behind the login.
+
+### Security notes for this release
+- The injected address is validated and HTML-escaped (a fake `Host` header cannot add code to the page) and is always `https://`
+  in production.
+- No new endpoints and no new data collected; all Version 8 protections are unchanged and were re-tested.
+
+### Before → After
+| Area | Before (Version 8) | After (Version 9) |
+|---|---|---|
+| Sharing the site link in chat apps | Plain link, no picture | Card with picture, name and description |
+| Search engines | Could list the login page | Told not to (`noindex`, `robots.txt`) |
+
+### Notes for upgrading
+- No database change and no new login. Chat apps remember old previews for a while: to refresh, share the link again after a
+  few minutes, or use Facebook's "Sharing Debugger" (it has a *Scrape again* button).
 
 ---
 

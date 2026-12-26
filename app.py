@@ -15,7 +15,9 @@ Environment variables (all optional):
     DATABASE_PATH       path of the SQLite file (default: instance/expense_tracker.db)
     ALLOW_REGISTRATION  "1" lets anyone create an account (default: only the very first one)
     CSP_DISABLE         "1" switches the Content-Security-Policy header off (emergency switch only)
+    SITE_URL            full address used in link previews, e.g. https://you.pythonanywhere.com (default: detected)
 """
+import html
 import json
 import os
 import re
@@ -28,11 +30,11 @@ from datetime import timedelta
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import Flask, g, jsonify, request, send_from_directory, session
+from flask import Flask, Response, g, jsonify, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_VERSION = "8.0.0"  # Version 8 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
+APP_VERSION = "9.0.0"  # Version 9 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 STATIC_DIR = os.path.join(BASE_DIR, "static_dist")
@@ -474,6 +476,29 @@ NOT_BUILT = (
 )
 
 
+HOST_RE = re.compile(r"^[A-Za-z0-9.\-]+(:\d{1,5})?$")
+
+
+def site_url() -> str:
+    """Address of this site for link previews. Taken from SITE_URL, else from the request (validated, HTML-escaped later)."""
+    configured = os.environ.get("SITE_URL", "").strip().rstrip("/")
+    if configured.startswith("https://") or (IS_DEV and configured.startswith("http://")):
+        return configured
+    host = request.host
+    if not HOST_RE.match(host):
+        return ""  # unexpected Host header: fall back to relative addresses
+    return f"{'http' if IS_DEV else 'https'}://{host}"
+
+
+def serve_index():
+    with open(os.path.join(STATIC_DIR, "index.html"), encoding="utf-8") as fh:
+        page = fh.read()
+    page = page.replace("__SITE_URL__", html.escape(site_url(), quote=True))
+    resp = Response(page, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/", defaults={"path": ""})
 @app.get("/<path:path>")
 def frontend(path: str):
@@ -485,6 +510,8 @@ def frontend(path: str):
     if not os.path.exists(index):
         return NOT_BUILT, 503
     full = os.path.normpath(os.path.join(STATIC_DIR, path))
+    if path == "index.html":
+        return serve_index()
     if path and full.startswith(STATIC_DIR + os.sep) and os.path.isfile(full):
         resp = send_from_directory(STATIC_DIR, path)
         if path.startswith("assets/"):
@@ -492,9 +519,7 @@ def frontend(path: str):
         else:
             resp.headers["Cache-Control"] = "no-cache"  # sw.js, manifest, icons: always revalidate
         return resp
-    resp = send_from_directory(STATIC_DIR, "index.html")  # SPA entry
-    resp.headers["Cache-Control"] = "no-cache"
-    return resp
+    return serve_index()  # SPA entry
 
 
 if __name__ == "__main__":

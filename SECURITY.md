@@ -26,6 +26,9 @@ still have to do yourself. Re-run this list before every release.
 | 17 | **Passwords** | Improved | PBKDF2-SHA256 with Werkzeug's default work factor, never stored or logged in plain text, minimum 8 / maximum 128 characters, common passwords refused, changing the password signs out every other device. |
 | 18 | **Git** | OK | No secrets are in the repository (scanned). The GitHub Action uses only the built-in `GITHUB_TOKEN`. If you ever committed `instance/` or a key by mistake: remove it from the repo and change `SECRET_KEY` and your passwords. |
 
+Version 9 note: the page tells search engines not to list it (`noindex`, `robots.txt`), and the address placed in the link-preview
+tags is validated and HTML-escaped, so a forged `Host` header cannot inject anything.
+
 ## What only you can do
 
 1. Keep **Force HTTPS** switched on in the PythonAnywhere *Web* tab.

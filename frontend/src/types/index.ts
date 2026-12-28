@@ -9,6 +9,8 @@ export interface Account {
   currentBalance: number;
   colorHex: string;
   isExcluded: boolean; // Exclude from primary dashboard net balance
+  theme?: string;      // card design id (see utils/cardThemes.ts); missing = classic colour
+  cardLast4?: string;  // optional "•••• 1234" tag that tells similar cards apart
 }
 
 export type TransactionType = 'EXPENSE' | 'INCOME';

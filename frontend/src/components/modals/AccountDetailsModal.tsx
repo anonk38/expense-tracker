@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveTheme, themeGradient } from '../../utils/cardThemes';
 import { useApp } from '../../context/AppContext';
 import { X, Wallet, TrendingUp, TrendingDown, History, Plus, ArrowRightLeft, Pencil } from 'lucide-react';
 import { getTypeInfo } from '../../utils/walletTypes';
@@ -37,7 +38,7 @@ export const AccountDetailsModal: React.FC = () => {
           <div className="flex items-center space-x-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center shadow-sm"
-              style={{ backgroundColor: `${account.colorHex || '#EA3B35'}25`, color: account.colorHex || '#EA3B35' }}
+              style={{ background: themeGradient(resolveTheme(account)), color: resolveTheme(account).dark ? '#fff' : '#0f172a' }}
             >
               <Wallet className="w-5 h-5" />
             </div>

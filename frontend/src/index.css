@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* The app has its own light/dark switch: Tailwind's dark: utilities must follow the .dark class, not the phone setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --bg-main: #EEF0F5;
   --card-surface: rgba(255, 255, 255, 0.85);
@@ -281,3 +284,157 @@ input[type='datetime-local'], input[type='date'], input[type='time'] {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
+
+
+/* =====================================================================
+   Version 11: dark-mode form controls, professional buttons, card faces
+   ===================================================================== */
+
+/* Native controls (dropdown lists, date pickers, scrollbars) follow the app theme, not the phone's theme */
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
+:root {
+  --field-bg: #ffffff;
+  --field-text: #0F172A;
+  --menu-bg: #ffffff;
+  --menu-hover: #fde8e7;
+}
+.dark {
+  --field-bg: #1b1b20;
+  --field-text: #ffffff;
+  --menu-bg: #1b1b20;
+  --menu-hover: #33191a;
+}
+
+/* Dropdown (select): solid background so the open list is never white in dark mode, custom arrow */
+select,
+select.glass-input,
+.dark select.glass-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: var(--field-bg);
+  color: var(--field-text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23898c96' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1rem;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding-right: 2.5rem !important;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select option,
+select optgroup {
+  background-color: var(--menu-bg);
+  color: var(--field-text);
+}
+select option:checked {
+  background-color: var(--menu-hover);
+}
+select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* inputs: placeholder + autofill + calendar icon colours that stay readable in both themes */
+input::placeholder, textarea::placeholder { color: var(--text-secondary); opacity: 0.7; }
+.dark input::-webkit-calendar-picker-indicator { filter: invert(1) brightness(1.2); opacity: 0.8; }
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--field-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--field-bg) inset;
+  caret-color: var(--field-text);
+  transition: background-color 9999s ease-out 0s;
+}
+.dark input[type='date'], .dark input[type='datetime-local'], .dark input[type='time'], .dark input[type='number'] {
+  color: var(--field-text);
+}
+
+/* ---------- Professional buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: 0.8rem;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+.btn:focus-visible { outline: 2px solid #EA3B35; outline-offset: 2px; }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.btn-sm { min-height: 2.15rem; padding: 0.4rem 0.85rem; font-size: 0.75rem; border-radius: 0.7rem; }
+.btn-lg { min-height: 3rem; padding: 0.75rem 1.25rem; font-size: 0.875rem; border-radius: 0.95rem; }
+
+.btn-primary {
+  color: #fff;
+  background: linear-gradient(180deg, #f2514b 0%, #EA3B35 55%, #d02a24 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 18px -8px rgba(234, 59, 53, 0.75), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f65f59 0%, #ef403a 55%, #d92d27 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 12px 22px -8px rgba(234, 59, 53, 0.85), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.btn-secondary {
+  color: var(--text-primary);
+  background: linear-gradient(180deg, #ffffff 0%, #f3f5f9 100%);
+  border-color: rgba(148, 163, 184, 0.55);
+  box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.btn-secondary:hover:not(:disabled) { border-color: rgba(234, 59, 53, 0.55); box-shadow: 0 1px 0 #fff inset, 0 6px 14px -8px rgba(15, 23, 42, 0.25); }
+.dark .btn-secondary {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.dark .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); border-color: rgba(234, 59, 53, 0.55); }
+
+.btn-danger {
+  color: #f43f5e;
+  background: rgba(244, 63, 94, 0.1);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+.btn-danger:hover:not(:disabled) { background: #e11d48; border-color: #e11d48; color: #fff; box-shadow: 0 8px 18px -8px rgba(225, 29, 72, 0.7); }
+
+.btn-ghost { color: var(--text-secondary); background: transparent; }
+.btn-ghost:hover:not(:disabled) { color: var(--text-primary); background: rgba(148, 163, 184, 0.16); }
+
+/* The older "glass" buttons used all over the app get the same polish without touching every screen */
+.glass-btn-primary, .glass-btn-secondary { cursor: pointer; user-select: none; -webkit-user-select: none; font-weight: 700; letter-spacing: 0.01em; }
+.glass-btn-primary:disabled, .glass-btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.glass-btn-primary:focus-visible, .glass-btn-secondary:focus-visible { outline: 2px solid #EA3B35; outline-offset: 2px; }
+.glass-btn-primary {
+  background: linear-gradient(180deg, #f2514b 0%, #EA3B35 55%, #d02a24 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 18px -8px rgba(234, 59, 53, 0.75), 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.glass-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f65f59 0%, #ef403a 55%, #d92d27 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.32) inset, 0 12px 22px -8px rgba(234, 59, 53, 0.85), 0 1px 2px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
+}
+.dark .glass-btn-secondary { color: var(--text-primary); }
+
+/* ---------- Wallet card faces ---------- */
+.wallet-face { isolation: isolate; }
+.wallet-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, 0.12) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .glass-btn-primary, .glass-card, .wallet-face { transition: none !important; }
+}

@@ -18,6 +18,8 @@ export interface SyncData {
 export interface MeResponse {
   authenticated: boolean;
   username?: string;
+  email?: string | null;
+  emailConfigured: boolean;
   canRegister: boolean;
   hasUsers: boolean;
 }
@@ -70,8 +72,27 @@ export const api = {
   me: () => request<MeResponse>('GET', '/api/me'),
   login: (username: string, password: string) =>
     request<{ username: string }>('POST', '/api/login', { username, password }),
-  register: (username: string, password: string) =>
-    request<{ username: string }>('POST', '/api/register', { username, password }),
+  register: (username: string, password: string, email?: string) =>
+    request<{ username: string; recoveryCodes: string[]; emailPending: string | null }>('POST', '/api/register', {
+      username,
+      password,
+      email: email || undefined,
+    }),
+  forgotEmail: (identifier: string) =>
+    request<{ ok: boolean; message: string }>('POST', '/api/forgot/email', { identifier }),
+  forgotEmailReset: (identifier: string, code: string, newPassword: string) =>
+    request<{ ok: boolean }>('POST', '/api/forgot/email-reset', { identifier, code, newPassword }),
+  emailStatus: () => request<{ configured: boolean; email: string | null }>('GET', '/api/email/status'),
+  emailRequest: (email: string, currentPassword: string) =>
+    request<{ ok: boolean }>('POST', '/api/email/request', { email, currentPassword }),
+  emailVerify: (code: string) => request<{ ok: boolean; email: string }>('POST', '/api/email/verify', { code }),
+  emailRemove: (currentPassword: string) =>
+    request<{ ok: boolean }>('POST', '/api/email/remove', { currentPassword }),
+  forgotReset: (username: string, recoveryCode: string, newPassword: string) =>
+    request<{ ok: boolean; remainingCodes: number }>('POST', '/api/forgot/reset', { username, recoveryCode, newPassword }),
+  recoveryStatus: () => request<{ remaining: number }>('GET', '/api/recovery/status'),
+  generateRecovery: (currentPassword: string) =>
+    request<{ recoveryCodes: string[] }>('POST', '/api/recovery/generate', { currentPassword }),
   logout: () => request<{ ok: boolean }>('POST', '/api/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<{ ok: boolean }>('POST', '/api/change-password', { currentPassword, newPassword }),

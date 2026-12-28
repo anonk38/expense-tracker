@@ -153,6 +153,8 @@ export interface AccountUpdate {
   colorHex: string;
   isExcluded: boolean;
   currentBalance: number;
+  theme?: string;
+  cardLast4?: string;
 }
 
 export type SyncStatus = 'loading' | 'synced' | 'saving' | 'offline' | 'error';
@@ -763,6 +765,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children, username, on
             bankName: data.bankName,
             cardType: data.cardType,
             colorHex: data.colorHex,
+            theme: data.theme,
+            cardLast4: data.cardLast4,
             isExcluded: data.isExcluded,
             currentBalance: data.currentBalance,
             startingBalance: Math.round((a.startingBalance + delta) * 100) / 100

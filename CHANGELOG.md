@@ -6,6 +6,8 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 11** | Forgot password by **e-mail code** (free via Gmail or Brevo), sign in with e-mail, **wallet card designs**, dark-mode dropdown fix, professional buttons |
+| **Version 10** | "Forgot password?" with one-time recovery codes (free, no email), username remembered on the device, owner reset tool |
 | **Version 9** | Link preview: shows the Expense Tracker card (name + picture) when the site address is shared in WhatsApp, Messenger or Facebook |
 | **Version 8** | Security hardening from the 18-point audit: strict headers + CSP, rate limits, safer login/sessions, validated imports, no eval, removed unused library |
 | **Version 7** | Phone layout fixes in the Log Transaction form (date / tags overlap, cut-off category names) |
@@ -16,6 +18,77 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 11
+
+### New
+- **Forgot password by e-mail.** Sign in page > *Forgot password?* > enter username or e-mail > a **6-digit code** arrives by e-mail
+  (valid 15 minutes, works once) > choose a new password. Recovery codes still work (*Use a saved recovery code instead*).
+- **Recovery e-mail** in Settings > Account & Sync (and an optional field when creating an account). The address must be confirmed
+  with a code first. You can also **sign in with the confirmed e-mail** instead of the username.
+- **Free sending, your choice:** your own Gmail (App password, works on free PythonAnywhere) or Brevo (HTTPS API, free 300 mails/day).
+  Settings go into the WSGI file (see `wsgi_pythonanywhere.py` and README). Without them the app behaves exactly like Version 10.
+- **Wallet card designs.** 20 designs (Midnight Black, Platinum, Royal Gold, Crimson, Sapphire, Ocean Teal, Emerald, Violet Night,
+  Sunset, Rose Quartz, Graphite, Forest; mobile wallet looks Magenta Wave, Flame Orange, Royal Purple, Leaf Green, Sky Blue; Banknote,
+  Vault, Clean White) with patterns, a chip and a glossy finish. Pick one when creating or editing a wallet, with a live preview.
+  Typing *bKash / Nagad / Rocket / Upay* suggests the matching mobile look. Optional **card tag** (last 4 digits) tells similar cards apart.
+  The designs are drawn with gradients and vector patterns; they are not official bank or brand artwork and contain no logos.
+- **Professional buttons:** one consistent button system (primary, secondary, danger, ghost, three sizes, focus ring, pressed and
+  disabled states). Older buttons got the same polish automatically.
+
+### Fixed
+- **Dark theme: dropdowns turned white.** The open list of every dropdown, the date/time pickers and browser autofill now follow
+  the app's theme. Tailwind's `dark:` styles now follow the app's own light/dark switch instead of the phone's setting.
+
+### Security notes for this release
+- E-mailed codes are random 6-digit numbers stored only as a keyed hash, valid 15 minutes, single use, destroyed after 5 wrong
+  guesses, and limited per IP and per account (plus a 60-second resend gap). Unknown and known accounts get the same answer.
+- A successful reset signs out every device and sends a "your password was changed" notice to the e-mail.
+- Adding or changing the e-mail needs the current password and a code sent to the new address.
+- The API key / app password live only in the WSGI environment, never in the repository or the database.
+
+### Notes for upgrading
+- The database upgrades itself (new `email` column and `email_codes` table). Existing wallets keep their colour as a *Classic* design.
+- Add your e-mail in Settings after setting up Gmail/Brevo; until then Forgot password uses recovery codes as before.
+
+---
+
+## Version 10
+
+### New
+- **"Forgot password?" on the sign-in page.** Enter your username, one **recovery code** and a new password. **Your data is never
+  touched; only the password changes.** It is free: no email service, no SMS and no extra account are needed.
+- **Recovery codes.** When an account is created, the app shows **8 one-time codes** (like `AB2CD-EF3GH`) with *Copy all* and
+  *Download* buttons. The account can only be used after you confirm that you saved them. Each code works once.
+- **Recovery codes in Settings** (Account & Sync): see how many are left and create a fresh set (asks for your current
+  password; the older codes stop working). Existing accounts, such as yours, create their first set there.
+- **Username is remembered** on the device (the password never is), so a forgotten username is pre-filled on the sign-in page.
+- **Owner tool `reset_password.py`** for the person who runs the website: `python reset_password.py --list` shows all usernames,
+  `python reset_password.py USERNAME` sets a new password without deleting any data. It is the last resort if both the password
+  and all recovery codes are lost.
+
+### Security notes for this release
+- Codes are random (10 characters, about 50 bits), stored only as a keyed hash (HMAC-SHA256 with the server secret), shown once,
+  single use, and never logged.
+- Wrong guesses get the same answer for an unknown user and a wrong code (no account hunting), are limited to 10 per hour per
+  IP and 8 per 10 minutes per username, and a lock blocks even a correct code until it expires.
+- A successful reset signs out every device. Choosing a weak password does not use up the code.
+- Sessions, CSRF checks, rate limits and all Version 8 protections apply to the new endpoints.
+- Keep `SECRET_KEY` (or `instance/secret_key`) unchanged: if it changes, old recovery codes stop working.
+
+### Before → After
+| Area | Before (Version 9) | After (Version 10) |
+|---|---|---|
+| Forgot the password | Only the website owner could fix it by editing the database by hand | "Forgot password?" with a recovery code, or `reset_password.py` for the owner |
+| Forgot the username | No help | Pre-filled on the device; `reset_password.py --list` for the owner |
+| New account | Straight into the app | Recovery codes are shown and must be saved first |
+
+### Notes for upgrading
+- No data change; the database gets one new table automatically.
+- **Existing accounts have no recovery codes yet.** Sign in, open Settings > Account & Sync > *Recovery codes*, type your password and
+  press *Create codes*. Save them before you need them.
 
 ---
 

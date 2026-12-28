@@ -127,7 +127,7 @@ const AppContent: React.FC = () => {
 
 type AuthState =
   | { kind: 'loading' }
-  | { kind: 'out'; canRegister: boolean; hasUsers: boolean; error?: string }
+  | { kind: 'out'; canRegister: boolean; hasUsers: boolean; emailConfigured: boolean; error?: string }
   | { kind: 'in'; username: string };
 
 export default function App() {
@@ -150,7 +150,7 @@ export default function App() {
         localStorage.setItem('et_last_user', me.username);
         setAuth({ kind: 'in', username: me.username });
       } else {
-        setAuth({ kind: 'out', canRegister: me.canRegister, hasUsers: me.hasUsers });
+        setAuth({ kind: 'out', canRegister: me.canRegister, hasUsers: me.hasUsers, emailConfigured: me.emailConfigured });
       }
     } catch (e) {
       const cached = localStorage.getItem('et_last_user');
@@ -158,7 +158,7 @@ export default function App() {
         // Offline: open the app from the local cache; it syncs when the connection is back.
         setAuth({ kind: 'in', username: cached });
       } else {
-        setAuth({ kind: 'out', canRegister: false, hasUsers: true, error: 'Cannot reach the server. Check your connection and reload.' });
+        setAuth({ kind: 'out', canRegister: false, hasUsers: true, emailConfigured: false, error: 'Cannot reach the server. Check your connection and reload.' });
       }
     }
   }, []);
@@ -193,6 +193,7 @@ export default function App() {
       <LoginScreen
         canRegister={auth.canRegister}
         hasUsers={auth.hasUsers}
+        emailConfigured={auth.emailConfigured}
         initialError={auth.error}
         onAuthenticated={handleAuthenticated}
       />

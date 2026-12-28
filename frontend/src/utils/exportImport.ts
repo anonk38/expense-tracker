@@ -41,7 +41,9 @@ function cleanAccount(raw: unknown): Account | null {
     startingBalance: finite(raw.startingBalance),
     currentBalance: finite(raw.currentBalance),
     colorHex: /^#[0-9a-fA-F]{6}$/.test(text(raw.colorHex, 7)) ? (raw.colorHex as string) : '#3B82F6',
-    isExcluded: raw.isExcluded === true
+    isExcluded: raw.isExcluded === true,
+    theme: /^[a-z0-9-]{1,24}$/.test(text(raw.theme, 24)) ? (raw.theme as string) : undefined,
+    cardLast4: /^\d{1,4}$/.test(text(raw.cardLast4, 4)) ? (raw.cardLast4 as string) : undefined
   };
 }
 

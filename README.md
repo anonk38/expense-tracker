@@ -5,7 +5,7 @@
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
 Works on iPhone and laptop with the same data.
 
-![Version](https://img.shields.io/badge/Version-9-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-10-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
@@ -13,7 +13,7 @@ Works on iPhone and laptop with the same data.
 
 </div>
 
-> **Current release: Version 9** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 10** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -159,6 +159,21 @@ Optional environment variables (set them in the WSGI file):
 | `PUT /api/state` | Save the ledger (rejected with 409 if another device saved first) |
 | `GET /api/health` | Health check, returns the app version |
 
+## Forgot password
+
+- **Recovery codes.** Every account gets 8 one-time codes when it is created (and can make new ones in *Settings > Account & Sync*).
+  On the sign-in page tap **Forgot password?**, enter the username, one code and a new password. Data is never touched.
+  Save the codes somewhere safe, not only on the phone.
+- **Forgot the username?** The sign-in page pre-fills it on devices you used before. Otherwise the owner can list names (below).
+- **Lost the codes too?** The person who runs the site fixes it in a PythonAnywhere Bash console, without losing data:
+  ```bash
+  cd ~/expense-tracker-web
+  workon expense-venv                       # your virtualenv name
+  python reset_password.py --list           # shows the usernames
+  python reset_password.py YOUR_USERNAME    # asks for a new password (hidden typing)
+  ```
+  If you set `DATABASE_PATH` in the WSGI file, run `export DATABASE_PATH=...` with the same path first.
+
 ## Mobile banking charges
 
 Select a Mobile Banking wallet (or any wallet named bKash, Nagad, Rocket or Upay) in **Log Transaction** or **Transfer Funds**
@@ -185,6 +200,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 | Version | Summary |
 |---|---|
+| **10** | Forgot password with recovery codes, remembered username, owner reset tool |
 | **9** | Link preview card when the site address is shared in WhatsApp / Messenger / Facebook |
 | **8** | Security hardening (18-point audit), see [SECURITY.md](SECURITY.md) |
 | **7** | Phone layout fixes in the Log Transaction form |
@@ -201,3 +217,21 @@ Details and before / after tables: [CHANGELOG.md](CHANGELOG.md).
 
 Built on the open-source [expense-tracker](https://github.com/nabil24024004/expense-tracker) by nabil24024004
 (Apache License 2.0); see [NOTICE](NOTICE). This project is released under the Apache License 2.0, see [LICENSE](LICENSE).
+
+
+## E-mail for "Forgot password" (optional, free)
+
+Without this the site works as before (recovery codes). To let people reset a password with an e-mailed code, add ONE of these
+to the PythonAnywhere WSGI file (examples are in `wsgi_pythonanywhere.py`), then press **Reload**:
+
+**A) Gmail** (free PythonAnywhere accounts may only send through Gmail):
+1. Turn on 2-step verification for the Google account.
+2. Open https://myaccount.google.com/apppasswords and create an *App password*.
+3. `os.environ["MAIL_USER"] = "you@gmail.com"` and `os.environ["MAIL_PASSWORD"] = "the 16 letters"`.
+Google sometimes changes its server addresses; if mails stop, PythonAnywhere's firewall list may be out of date (try Brevo).
+
+**B) Brevo** (HTTPS API, free plan about 300 mails/day): create an API key, verify a sender address, then
+`os.environ["BREVO_API_KEY"] = "..."` and `os.environ["MAIL_FROM"] = "your verified sender"`.
+
+Test: sign in > Settings > Account & Sync > *Recovery e-mail*. If the code does not arrive, check the spam folder and the
+server error log on the PythonAnywhere Web tab.

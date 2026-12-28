@@ -7,6 +7,15 @@ Serves the built React app from ./static_dist and a small JSON API:
     POST /api/login              -> sign in
     POST /api/logout             -> sign out
     POST /api/change-password
+    POST /api/forgot/reset       -> new password with a one-time recovery code (no email needed)
+    POST /api/forgot/email       -> e-mail a 6-digit reset code (only if the account has a verified e-mail)
+    POST /api/forgot/email-reset -> new password with that e-mailed code
+    GET  /api/email/status       -> the account's verified e-mail
+    POST /api/email/request      -> send a 6-digit code to a new e-mail address (asks for the current password)
+    POST /api/email/verify       -> confirm the code, the address becomes the recovery / login e-mail
+    POST /api/email/remove       -> remove the e-mail (asks for the current password)
+    GET  /api/recovery/status    -> how many unused recovery codes are left
+    POST /api/recovery/generate  -> make a fresh set of recovery codes (asks for the current password)
     GET  /api/state[?since=N]    -> the user's whole ledger as one JSON document
     PUT  /api/state              -> save it (optimistic concurrency via baseVersion)
 
@@ -16,17 +25,29 @@ Environment variables (all optional):
     ALLOW_REGISTRATION  "1" lets anyone create an account (default: only the very first one)
     CSP_DISABLE         "1" switches the Content-Security-Policy header off (emergency switch only)
     SITE_URL            full address used in link previews, e.g. https://you.pythonanywhere.com (default: detected)
+
+  E-mail for "Forgot password" (optional; pick ONE way to send, see README):
+    MAIL_USER, MAIL_PASSWORD   Gmail address + 16-character Google "App password" (works on free PythonAnywhere)
+    BREVO_API_KEY, MAIL_FROM   Brevo API key + a sender address verified in Brevo (HTTPS API, free 300 mails/day)
+    MAIL_FROM_NAME             display name in the mail (default: Expense Tracker)
+    MAIL_HOST, MAIL_PORT       other SMTP server (default smtp.gmail.com:587; paid PythonAnywhere accounts only)
 """
+import hashlib
+import hmac
 import html
 import json
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
+import ssl
 import threading
 import time
+import urllib.request
 from collections import deque
 from datetime import timedelta
+from email.message import EmailMessage
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -34,7 +55,7 @@ from flask import Flask, Response, g, jsonify, request, send_from_directory, ses
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_VERSION = "9.0.0"  # Version 9 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
+APP_VERSION = "11.0.0"  # Version 11 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 STATIC_DIR = os.path.join(BASE_DIR, "static_dist")
@@ -44,6 +65,12 @@ DATABASE_PATH = os.environ.get("DATABASE_PATH") or os.path.join(INSTANCE_DIR, "e
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
+RECOVERY_CODE_COUNT = 8
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}$")
+EMAIL_CODE_TTL = 15 * 60  # an e-mailed code works for 15 minutes
+EMAIL_CODE_MAX_ATTEMPTS = 5  # then the code is destroyed
+EMAIL_RESEND_SECONDS = 60
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I, easy to read and type
 MAX_STATE_BYTES = 8 * 1024 * 1024
 MAX_STATE_ITEMS = 50000
 IS_DEV = os.environ.get("FLASK_DEBUG") == "1"  # only ever set by `python app.py` on your own computer
@@ -119,6 +146,24 @@ CREATE TABLE IF NOT EXISTS app_state (
     version    INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    used_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_recovery_lookup ON recovery_codes(user_id, code_hash);
+CREATE TABLE IF NOT EXISTS email_codes (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    purpose    TEXT NOT NULL,              -- 'reset' (forgot password) or 'verify' (adding an e-mail)
+    email      TEXT NOT NULL,
+    code_hash  TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_codes ON email_codes(user_id, purpose);
 CREATE TABLE IF NOT EXISTS login_failures (
     username TEXT NOT NULL,
     ts       REAL NOT NULL
@@ -135,6 +180,9 @@ def init_db() -> None:
         columns = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
         if "session_version" not in columns:
             conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+        if "email" not in columns:  # Version 11: verified e-mail address (NULL = none)
+            conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL")
         conn.commit()
     finally:
         conn.close()
@@ -279,17 +327,40 @@ def _password_problem(password: str, username: str = ""):
     return None
 
 
+# --------------------------------------------------------------------------- recovery codes
+def _code_hash(code: str) -> str:
+    """Codes are stored as HMAC-SHA256 keyed with the server secret, so a leaked database alone reveals nothing."""
+    key = app.config["SECRET_KEY"].encode("utf-8")
+    return hmac.new(key, code.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _normalize_code(raw) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(raw).upper())[:20]
+
+
+def _new_recovery_codes(db, user_id: int) -> list:
+    """Replaces every old code of the user with a fresh set. The plain codes are returned ONCE and never stored."""
+    codes = ["".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(10)) for _ in range(RECOVERY_CODE_COUNT)]
+    db.execute("DELETE FROM recovery_codes WHERE user_id = ?", (user_id,))
+    db.executemany(
+        "INSERT INTO recovery_codes (user_id, code_hash) VALUES (?, ?)",
+        [(user_id, _code_hash(c)) for c in codes],
+    )
+    return [f"{c[:5]}-{c[5:]}" for c in codes]
+
+
 # --------------------------------------------------------------------------- auth API
 @app.get("/api/me")
 def me():
     db = get_db()
     has_users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0
-    payload = {"authenticated": False, "canRegister": registration_open(db), "hasUsers": has_users}
+    payload = {"authenticated": False, "canRegister": registration_open(db), "hasUsers": has_users,
+               "emailConfigured": mail_configured()}
     uid = session.get("uid")
     if uid:
-        row = db.execute("SELECT username, session_version FROM users WHERE id = ?", (uid,)).fetchone()
+        row = db.execute("SELECT username, email, session_version FROM users WHERE id = ?", (uid,)).fetchone()
         if row and session.get("sv") == row["session_version"]:
-            payload.update(authenticated=True, username=row["username"])
+            payload.update(authenticated=True, username=row["username"], email=row["email"])
     return jsonify(payload)
 
 
@@ -301,8 +372,11 @@ def register():
     body = _json_body()
     username = str(body.get("username", "")).strip()
     password = str(body.get("password", ""))
+    email = str(body.get("email", "")).strip()
     if not USERNAME_RE.match(username):
         return error("Username: 3-32 characters (letters, numbers, . _ -)", 400)
+    if email and not EMAIL_RE.match(email):
+        return error("That e-mail address does not look right", 400)
     problem = _password_problem(password, username)
     if problem:
         return error(problem, 400)
@@ -316,24 +390,32 @@ def register():
         db.commit()
     except sqlite3.IntegrityError:
         return error("That username is already taken", 409)
+    codes = _new_recovery_codes(db, cur.lastrowid)
+    db.commit()
     _start_session(cur.lastrowid, 0)
-    return jsonify({"username": username}), 201
+    email_pending = None
+    if email and mail_configured() and _email_available(db, email, cur.lastrowid):
+        try:
+            _send_code_mail(email, _issue_email_code(db, cur.lastrowid, "verify", email), "verify")
+            db.commit()
+            email_pending = email
+        except MailError:
+            db.rollback()
+    return jsonify({"username": username, "recoveryCodes": codes, "emailPending": email_pending}), 201
 
 
 @app.post("/api/login")
 def login():
     db = get_db()
     body = _json_body()
-    username = str(body.get("username", "")).strip()
+    username = str(body.get("username", "")).strip()  # may also be a verified e-mail address
     password = str(body.get("password", ""))
-    if len(username) > 64 or len(password) > MAX_PASSWORD_LENGTH:
+    if len(username) > 254 or len(password) > MAX_PASSWORD_LENGTH:
         return error("Wrong username or password", 401)
     if rate_limited(f"login:{client_ip()}", 30, 600) or _too_many_failures(db, username):
         db.commit()
         return error("Too many failed attempts. Try again in a few minutes.", 429)
-    row = db.execute(
-        "SELECT id, username, password_hash, session_version FROM users WHERE username = ?", (username,)
-    ).fetchone()
+    row = _find_user(db, username, "id, username, password_hash, session_version")
     # always verify a hash, so an unknown username takes as long as a wrong password
     valid = check_password_hash(row["password_hash"] if row else DUMMY_HASH, password) and row is not None
     if not valid:
@@ -375,6 +457,351 @@ def change_password():
     )
     db.commit()
     session["sv"] = new_version  # this device stays signed in, every other device is signed out
+    return jsonify({"ok": True})
+
+
+@app.post("/api/forgot/reset")
+def forgot_reset():
+    """Forgot password: username + one recovery code + new password. Data is never touched, only the password changes."""
+    db = get_db()
+    body = _json_body()
+    username = str(body.get("username", "")).strip()
+    code = _normalize_code(body.get("recoveryCode", ""))
+    new_password = str(body.get("newPassword", ""))
+    generic = "Invalid username or recovery code"
+    if len(username) > 64 or len(new_password) > MAX_PASSWORD_LENGTH:
+        return error(generic, 400)
+    lock_key = "reset:" + username
+    if rate_limited(f"reset:{client_ip()}", 10, 3600) or _too_many_failures(db, lock_key):
+        db.commit()
+        return error("Too many attempts. Try again in a few minutes.", 429)
+    user = db.execute("SELECT id, username FROM users WHERE username = ?", (username,)).fetchone()
+    code_row = None
+    if user is not None and len(code) == 10:
+        code_row = db.execute(
+            "SELECT id FROM recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL",
+            (user["id"], _code_hash(code)),
+        ).fetchone()
+    if user is None or code_row is None:
+        db.execute("INSERT INTO login_failures (username, ts) VALUES (?, ?)", (lock_key.lower(), time.time()))
+        db.commit()
+        app.logger.warning("failed password reset for %r from %s", username[:32], client_ip())
+        return error(generic, 400)
+    problem = _password_problem(new_password, user["username"])
+    if problem:
+        return error(problem, 400)
+    db.execute(
+        "UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
+        (generate_password_hash(new_password, method=PASSWORD_METHOD), user["id"]),
+    )
+    db.execute("UPDATE recovery_codes SET used_at = datetime('now') WHERE id = ?", (code_row["id"],))
+    db.execute("DELETE FROM login_failures WHERE username IN (?, ?)", (username.lower(), lock_key.lower()))
+    remaining = db.execute(
+        "SELECT COUNT(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", (user["id"],)
+    ).fetchone()[0]
+    db.commit()
+    app.logger.warning("password reset with a recovery code for %r from %s", username[:32], client_ip())
+    return jsonify({"ok": True, "remainingCodes": remaining})
+
+
+@app.get("/api/recovery/status")
+@login_required
+def recovery_status():
+    remaining = get_db().execute(
+        "SELECT COUNT(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", (g.user["id"],)
+    ).fetchone()[0]
+    return jsonify({"remaining": remaining})
+
+
+@app.post("/api/recovery/generate")
+@login_required
+def recovery_generate():
+    db = get_db()
+    if rate_limited(f"recgen:{g.user['id']}", 5, 3600):
+        return error("Too many attempts. Try again later.", 429)
+    current = str(_json_body().get("currentPassword", ""))
+    row = db.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], current):
+        return error("Current password is wrong", 403)
+    codes = _new_recovery_codes(db, g.user["id"])
+    db.commit()
+    return jsonify({"recoveryCodes": codes})
+
+
+# --------------------------------------------------------------------------- e-mail (forgot password by e-mail)
+class MailError(Exception):
+    pass
+
+
+def _mail_sender() -> str:
+    return os.environ.get("MAIL_FROM") or os.environ.get("MAIL_USER") or ""
+
+
+def mail_configured() -> bool:
+    if os.environ.get("BREVO_API_KEY") and _mail_sender():
+        return True
+    return bool(os.environ.get("MAIL_USER") and os.environ.get("MAIL_PASSWORD"))
+
+
+def send_email(to: str, subject: str, text: str) -> None:
+    """Sends one plain-text mail through Brevo (HTTPS API) or SMTP (Gmail by default). Raises MailError."""
+    if not mail_configured() or not EMAIL_RE.match(to):
+        raise MailError("mail is not configured")
+    name = os.environ.get("MAIL_FROM_NAME", "Expense Tracker")
+    sender = _mail_sender()
+    try:
+        if os.environ.get("BREVO_API_KEY"):
+            payload = json.dumps({
+                "sender": {"name": name, "email": sender},
+                "to": [{"email": to}],
+                "subject": subject,
+                "textContent": text,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email", data=payload, method="POST",
+                headers={"api-key": os.environ["BREVO_API_KEY"], "content-type": "application/json",
+                         "accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=15):
+                return
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"{name} <{sender}>"
+        msg["To"] = to
+        msg.set_content(text)
+        host = os.environ.get("MAIL_HOST", "smtp.gmail.com")
+        port = int(os.environ.get("MAIL_PORT", "587"))
+        with smtplib.SMTP(host, port, timeout=15) as smtp:
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.login(os.environ["MAIL_USER"], os.environ["MAIL_PASSWORD"])
+            smtp.send_message(msg)
+    except Exception as exc:  # never include the message body (it holds a code) in the log
+        app.logger.error("sending mail failed: %s: %s", type(exc).__name__, str(exc)[:200])
+        raise MailError("could not send the mail") from exc
+
+
+def _send_in_background(to: str, subject: str, text: str) -> None:
+    """Fire-and-forget, so an unknown account and a known one answer equally fast."""
+    def work():
+        try:
+            send_email(to, subject, text)
+        except MailError:
+            pass  # already logged
+
+    threading.Thread(target=work, daemon=True).start()
+
+
+MAIL_TEXTS = {
+    "reset": (
+        "Your Expense Tracker password reset code",
+        "Your password reset code is: {code}\n\nIt works for 15 minutes and only once. If you did not ask for it, "
+        "ignore this mail: your password stays the same.\n\n"
+        "আপনার পাসওয়ার্ড রিসেট কোড: {code}\nকোডটি ১৫ মিনিট কাজ করবে। আপনি না চাইলে এই মেইল উপেক্ষা করুন।\n",
+    ),
+    "verify": (
+        "Confirm your e-mail for Expense Tracker",
+        "Your confirmation code is: {code}\n\nType it in the app to confirm this e-mail address. It works for 15 "
+        "minutes. If you did not ask for it, ignore this mail.\n\n"
+        "আপনার নিশ্চিতকরণ কোড: {code}\nঅ্যাপে কোডটি লিখে ইমেইল নিশ্চিত করুন। কোডটি ১৫ মিনিট কাজ করবে।\n",
+    ),
+}
+
+
+def _mail_text(kind: str, code: str):
+    subject, body = MAIL_TEXTS[kind]
+    return subject, body.format(code=code)
+
+
+def _send_code_mail(to: str, code: str, kind: str, background: bool = False) -> None:
+    subject, body = _mail_text(kind, code)
+    if background:
+        _send_in_background(to, subject, body)
+    else:
+        send_email(to, subject, body)
+
+
+def _find_user(db, identifier: str, columns: str):
+    """Finds an account by username, or by verified e-mail address when the text contains an @."""
+    if "@" in identifier:
+        return db.execute(f"SELECT {columns} FROM users WHERE email = ? COLLATE NOCASE", (identifier,)).fetchone()
+    return db.execute(f"SELECT {columns} FROM users WHERE username = ?", (identifier,)).fetchone()
+
+
+def _email_available(db, email: str, user_id: int) -> bool:
+    row = db.execute("SELECT id FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
+    return row is None or row["id"] == user_id
+
+
+def _email_code_hash(user_id: int, purpose: str, code: str) -> str:
+    return _code_hash(f"email:{purpose}:{user_id}:{code}")
+
+
+def _issue_email_code(db, user_id: int, purpose: str, email: str) -> str:
+    """Creates a fresh 6-digit code (older ones of the same kind stop working). Only its hash is stored."""
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    now = time.time()
+    db.execute("DELETE FROM email_codes WHERE user_id = ? AND purpose = ?", (user_id, purpose))
+    db.execute(
+        "INSERT INTO email_codes (user_id, purpose, email, code_hash, expires_at, attempts, created_at) "
+        "VALUES (?, ?, ?, ?, ?, 0, ?)",
+        (user_id, purpose, email, _email_code_hash(user_id, purpose, code), now + EMAIL_CODE_TTL, now),
+    )
+    return code
+
+
+def _recently_sent(db, user_id: int, purpose: str) -> bool:
+    row = db.execute(
+        "SELECT created_at FROM email_codes WHERE user_id = ? AND purpose = ?", (user_id, purpose)
+    ).fetchone()
+    return row is not None and row["created_at"] > time.time() - EMAIL_RESEND_SECONDS
+
+
+def _check_email_code(db, user_id: int, purpose: str, raw_code):
+    """Returns the code row when the code is right; wrong guesses are counted and kill the code after 5."""
+    code = re.sub(r"\D", "", str(raw_code))[:6]
+    row = db.execute("SELECT * FROM email_codes WHERE user_id = ? AND purpose = ?", (user_id, purpose)).fetchone()
+    if row is None:
+        return None
+    if row["expires_at"] < time.time() or row["attempts"] >= EMAIL_CODE_MAX_ATTEMPTS:
+        db.execute("DELETE FROM email_codes WHERE id = ?", (row["id"],))
+        db.commit()
+        return None
+    if len(code) == 6 and hmac.compare_digest(row["code_hash"], _email_code_hash(user_id, purpose, code)):
+        return row
+    if row["attempts"] + 1 >= EMAIL_CODE_MAX_ATTEMPTS:
+        db.execute("DELETE FROM email_codes WHERE id = ?", (row["id"],))
+    else:
+        db.execute("UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+    db.commit()
+    return None
+
+
+@app.post("/api/forgot/email")
+def forgot_email():
+    """Step 1: send a 6-digit code to the verified e-mail of the account. The answer is always the same."""
+    if not mail_configured():
+        return error("E-mail is not set up on this site. Use a recovery code instead.", 503)
+    db = get_db()
+    identifier = str(_json_body().get("identifier", "")).strip()
+    answer = jsonify({"ok": True, "message": "If this account has a verified e-mail, a code was sent. Check your inbox and spam."})
+    if not identifier or len(identifier) > 254:
+        return answer
+    if rate_limited(f"fgm:{client_ip()}", 6, 3600) or rate_limited(f"fgmu:{identifier.lower()}", 4, 3600):
+        return error("Too many attempts. Try again later.", 429)
+    user = _find_user(db, identifier, "id, email")
+    if user is not None and user["email"] and not _recently_sent(db, user["id"], "reset"):
+        code = _issue_email_code(db, user["id"], "reset", user["email"])
+        db.commit()
+        _send_code_mail(user["email"], code, "reset", background=True)
+    return answer
+
+
+@app.post("/api/forgot/email-reset")
+def forgot_email_reset():
+    """Step 2: e-mailed code + new password. The ledger is never touched."""
+    db = get_db()
+    body = _json_body()
+    identifier = str(body.get("identifier", "")).strip()
+    new_password = str(body.get("newPassword", ""))
+    generic = "Wrong or expired code"
+    if not identifier or len(identifier) > 254 or len(new_password) > MAX_PASSWORD_LENGTH:
+        return error(generic, 400)
+    lock_key = "emreset:" + identifier
+    if rate_limited(f"emreset:{client_ip()}", 12, 3600) or _too_many_failures(db, lock_key):
+        db.commit()
+        return error("Too many attempts. Try again in a few minutes.", 429)
+    user = _find_user(db, identifier, "id, username, email")
+    row = _check_email_code(db, user["id"], "reset", body.get("code", "")) if user is not None else None
+    if user is None or row is None or row["email"].lower() != (user["email"] or "").lower():
+        db.execute("INSERT INTO login_failures (username, ts) VALUES (?, ?)", (lock_key.lower(), time.time()))
+        db.commit()
+        app.logger.warning("failed e-mail password reset for %r from %s", identifier[:32], client_ip())
+        return error(generic, 400)
+    problem = _password_problem(new_password, user["username"])
+    if problem:
+        return error(problem, 400)  # the code is kept, the user can pick a better password
+    db.execute(
+        "UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
+        (generate_password_hash(new_password, method=PASSWORD_METHOD), user["id"]),
+    )
+    db.execute("DELETE FROM email_codes WHERE user_id = ? AND purpose = 'reset'", (user["id"],))
+    db.execute("DELETE FROM login_failures WHERE username IN (?, ?, ?)",
+               (lock_key.lower(), identifier.lower(), user["username"].lower()))
+    db.commit()
+    app.logger.warning("password reset by e-mail code for %r from %s", user["username"][:32], client_ip())
+    _send_in_background(
+        user["email"], "Your Expense Tracker password was changed",
+        "Your password was just changed with an e-mailed code. If this was not you, use "
+        "Forgot password again right away, or ask the person who runs the site.\n\n"
+        "আপনার পাসওয়ার্ড এইমাত্র বদলানো হয়েছে। এটি আপনি না করলে এখনই আবার Forgot password ব্যবহার করুন।\n",
+    )
+    return jsonify({"ok": True})
+
+
+@app.get("/api/email/status")
+@login_required
+def email_status():
+    row = get_db().execute("SELECT email FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    return jsonify({"configured": mail_configured(), "email": row["email"]})
+
+
+@app.post("/api/email/request")
+@login_required
+def email_request():
+    """Settings: add or change the e-mail. A code is sent to the NEW address and must be typed back."""
+    if not mail_configured():
+        return error("E-mail is not set up on this site yet (see README, 'E-mail for Forgot password').", 503)
+    db = get_db()
+    body = _json_body()
+    email = str(body.get("email", "")).strip()
+    if rate_limited(f"emreq:{g.user['id']}", 6, 3600):
+        return error("Too many attempts. Try again later.", 429)
+    row = db.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], str(body.get("currentPassword", ""))):
+        return error("Current password is wrong", 403)
+    if not EMAIL_RE.match(email):
+        return error("That e-mail address does not look right", 400)
+    if not _email_available(db, email, g.user["id"]):
+        return error("That e-mail is already used by another account", 409)
+    if _recently_sent(db, g.user["id"], "verify"):
+        return error("A code was just sent. Wait a minute before asking again.", 429)
+    code = _issue_email_code(db, g.user["id"], "verify", email)
+    try:
+        _send_code_mail(email, code, "verify")
+    except MailError:
+        db.rollback()
+        return error("The e-mail could not be sent. Check the mail settings on the server (see README).", 502)
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/email/verify")
+@login_required
+def email_verify():
+    db = get_db()
+    if rate_limited(f"emver:{g.user['id']}", 20, 3600):
+        return error("Too many attempts. Try again later.", 429)
+    row = _check_email_code(db, g.user["id"], "verify", _json_body().get("code", ""))
+    if row is None:
+        return error("Wrong or expired code", 400)
+    if not _email_available(db, row["email"], g.user["id"]):
+        return error("That e-mail is already used by another account", 409)
+    db.execute("UPDATE users SET email = ? WHERE id = ?", (row["email"], g.user["id"]))
+    db.execute("DELETE FROM email_codes WHERE user_id = ? AND purpose = 'verify'", (g.user["id"],))
+    db.commit()
+    return jsonify({"ok": True, "email": row["email"]})
+
+
+@app.post("/api/email/remove")
+@login_required
+def email_remove():
+    db = get_db()
+    row = db.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], str(_json_body().get("currentPassword", ""))):
+        return error("Current password is wrong", 403)
+    db.execute("UPDATE users SET email = NULL WHERE id = ?", (g.user["id"],))
+    db.execute("DELETE FROM email_codes WHERE user_id = ?", (g.user["id"],))
+    db.commit()
     return jsonify({"ok": True})
 
 

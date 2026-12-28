@@ -5,6 +5,7 @@ import {
   Smartphone, CalendarClock, TrendingUp, Pencil, ChevronUp, ChevronDown
 } from 'lucide-react';
 import { getTypeInfo } from '../../utils/walletTypes';
+import { WalletCardFace } from '../common/WalletCard';
 
 const getAccountIcon = (type: string) => {
   switch (type) {
@@ -159,101 +160,82 @@ export const AccountsScreen: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {group.items.map((acc, index) => {
-                    const Icon = getAccountIcon(acc.cardType);
-                    const color = acc.colorHex || '#EA3B35';
-
-                    return (
+                  {group.items.map((acc, index) => (
+                    <div key={acc.id} className="space-y-2">
                       <div
-                        key={acc.id}
                         onClick={() => setSelectedAccountForDetails(acc)}
-                        className="p-4 sm:p-5 rounded-2xl glass-card glass-card-interactive border border-theme space-y-4 relative cursor-pointer"
-                        style={{ borderTop: `4px solid ${color}` }}
+                        className="cursor-pointer transition-transform duration-200 hover:-translate-y-1 active:scale-[0.985]"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open ${acc.name}`}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedAccountForDetails(acc); } }}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center space-x-3 min-w-0">
-                            <div
-                              className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center shadow-sm"
-                              style={{ backgroundColor: `${color}25`, color }}
-                            >
-                              <Icon className="w-5 h-5" />
-                            </div>
-                            <div className="min-w-0">
-                              <h4 className="text-sm font-semibold text-primary-var truncate">{acc.name}</h4>
-                              <p className="text-xs text-secondary-var truncate">{acc.bankName}</p>
-                            </div>
-                          </div>
+                        <WalletCardFace
+                          account={acc}
+                          balanceText={formatAmount(acc.currentBalance)}
+                          negative={acc.currentBalance < 0}
+                        />
+                      </div>
 
-                          <div className="flex items-center shrink-0" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              onClick={() => moveAccount(acc.id, 'up')}
-                              disabled={index === 0}
-                              className={iconButton}
-                              title="Move up"
-                              aria-label="Move wallet up"
-                            >
-                              <ChevronUp className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => moveAccount(acc.id, 'down')}
-                              disabled={index === group.items.length - 1}
-                              className={iconButton}
-                              title="Move down"
-                              aria-label="Move wallet down"
-                            >
-                              <ChevronDown className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setAccountToEdit(acc)}
-                              className={iconButton}
-                              title="Edit wallet"
-                              aria-label="Edit wallet"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                requestDeleteConfirmation({
-                                  title: 'Delete Wallet Card',
-                                  message: `Are you sure you want to delete "${acc.name}"? This action cannot be undone.`,
-                                  confirmText: 'Delete Wallet',
-                                  onConfirm: () => deleteAccount(acc.id)
-                                });
-                              }}
-                              className="p-1.5 rounded-lg text-secondary-var hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                              title="Delete Wallet"
-                              aria-label="Delete wallet"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
+                      <div className="flex items-center justify-between gap-2 px-1">
+                        {acc.isExcluded ? (
+                          <span className="flex items-center space-x-1 text-amber-500 text-[11px] bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/30">
+                            <EyeOff className="w-3 h-3" />
+                            <span>Excluded from Net</span>
+                          </span>
+                        ) : (
+                          <span className="flex items-center space-x-1 text-emerald-500 text-[11px] bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/30">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Included in Net</span>
+                          </span>
+                        )}
 
-                        <div>
-                          <span className="text-[11px] text-secondary-var uppercase tracking-wide">Current Balance</span>
-                          <div className={`text-xl font-extrabold ${acc.currentBalance < 0 ? 'text-rose-500' : 'text-primary-var'}`}>
-                            {formatAmount(acc.currentBalance)}
-                          </div>
-                        </div>
-
-                        <div className="pt-2 border-t border-theme flex items-center justify-between text-xs">
-                          <span className="px-2 py-0.5 rounded glass-chip text-secondary-var">{info.label}</span>
-
-                          {acc.isExcluded ? (
-                            <span className="flex items-center space-x-1 text-amber-500 text-[11px] bg-amber-500/15 px-2 py-0.5 rounded-lg border border-amber-500/30">
-                              <EyeOff className="w-3 h-3" />
-                              <span>Excluded from Net</span>
-                            </span>
-                          ) : (
-                            <span className="flex items-center space-x-1 text-emerald-500 text-[11px] bg-emerald-500/15 px-2 py-0.5 rounded-lg border border-emerald-500/30">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Included in Net</span>
-                            </span>
-                          )}
+                        <div className="flex items-center shrink-0">
+                          <button
+                            onClick={() => moveAccount(acc.id, 'up')}
+                            disabled={index === 0}
+                            className={iconButton}
+                            title="Move up"
+                            aria-label="Move wallet up"
+                          >
+                            <ChevronUp className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => moveAccount(acc.id, 'down')}
+                            disabled={index === group.items.length - 1}
+                            className={iconButton}
+                            title="Move down"
+                            aria-label="Move wallet down"
+                          >
+                            <ChevronDown className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setAccountToEdit(acc)}
+                            className={iconButton}
+                            title="Edit wallet and card design"
+                            aria-label="Edit wallet"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              requestDeleteConfirmation({
+                                title: 'Delete Wallet Card',
+                                message: `Are you sure you want to delete "${acc.name}"? This action cannot be undone.`,
+                                confirmText: 'Delete Wallet',
+                                onConfirm: () => deleteAccount(acc.id)
+                              });
+                            }}
+                            className="p-1.5 rounded-lg text-secondary-var hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            title="Delete Wallet"
+                            aria-label="Delete wallet"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
               </section>
             );

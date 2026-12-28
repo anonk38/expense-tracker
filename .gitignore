@@ -9,6 +9,11 @@ instance/
 *.db
 *.sqlite3
 .env
+.env.*
+*.pem
+*.key
+*secret*
+!frontend/src/**
 
 # Frontend
 frontend/node_modules/

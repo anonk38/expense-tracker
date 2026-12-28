@@ -16,6 +16,7 @@ Works on iPhone, laptop browser, and as a standalone Windows desktop app with th
 <br />
 
 [![Download Windows App](https://img.shields.io/badge/Download-Windows%20App%20(.msi)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi)
+[![Download Android App](https://img.shields.io/badge/Download-Android%20App%20(.apk)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.apk)
 
 </div>
 

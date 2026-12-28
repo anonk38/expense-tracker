@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { History, TrendingUp, TrendingDown, Trash2, Pencil, Filter, Search, Download } from 'lucide-react';
 
@@ -29,7 +29,7 @@ export const HistoryScreen: React.FC = () => {
     return `${currency}${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const filteredExpenses = expenses.filter(exp => {
+  const filteredExpenses = useMemo(() => expenses.filter(exp => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchTitle = exp.title.toLowerCase().includes(q);
@@ -62,7 +62,9 @@ export const HistoryScreen: React.FC = () => {
     }
 
     return true;
-  });
+  }), [expenses, searchQuery, activeCategoryFilter, activeTypeFilter, selectedWalletFilter, dateRange]);
+
+  const accountById = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts]);
 
   const defaultCategories = ['ALL', 'Food', 'Shopping', 'Travel', 'Bills', 'Health', 'Utilities', 'Salary', 'Investment'];
   const categories = Array.from(new Set([...defaultCategories, ...customCategories.map(c => c.name)]));
@@ -190,7 +192,7 @@ export const HistoryScreen: React.FC = () => {
         ) : (
           <div className="divide-y divide-theme">
             {filteredExpenses.map(exp => {
-              const acc = accounts.find(a => a.id === exp.walletId);
+              const acc = accountById.get(exp.walletId);
               const isIncome = exp.type === 'INCOME';
 
               return (

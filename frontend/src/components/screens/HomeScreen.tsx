@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Wallet, TrendingUp, TrendingDown, Sparkles, Plus, Utensils, ShoppingBag, Car, Film, Activity, Zap, FolderOpen } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip } from 'recharts';
@@ -22,21 +22,24 @@ export const HomeScreen: React.FC = () => {
     return `${currency}${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const includedAccounts = accounts.filter(a => !a.isExcluded);
-  const totalBalance = includedAccounts.reduce((sum, a) => sum + a.currentBalance, 0);
+  const totalBalance = useMemo(
+    () => accounts.filter(a => !a.isExcluded).reduce((sum, a) => sum + a.currentBalance, 0),
+    [accounts]
+  );
 
-  const currentMonthExpenses = expenses.filter(e => {
-    const eDate = new Date(e.date);
+  const totalSpentThisMonth = useMemo(() => {
     const now = new Date();
-    return e.type === 'EXPENSE' && eDate.getMonth() === now.getMonth() && eDate.getFullYear() === now.getFullYear();
-  });
-
-  const totalSpentThisMonth = currentMonthExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const list = expenses.filter(e => {
+      const eDate = new Date(e.date);
+      return e.type === 'EXPENSE' && eDate.getMonth() === now.getMonth() && eDate.getFullYear() === now.getFullYear();
+    });
+    return list.reduce((sum, e) => sum + e.amount, 0);
+  }, [expenses]);
   const budgetLimit = settings.budget.limitAmount || 10000;
   const remainingBudget = budgetLimit - totalSpentThisMonth;
   const budgetPercentage = Math.min(100, Math.max(0, Math.round((totalSpentThisMonth / budgetLimit) * 100)));
 
-  const chartData = Array.from({ length: 7 }).map((_, idx) => {
+  const chartData = useMemo(() => Array.from({ length: 7 }).map((_, idx) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - idx));
     const dateStr = d.toISOString().split('T')[0];
@@ -47,7 +50,7 @@ export const HomeScreen: React.FC = () => {
       .reduce((sum, e) => sum + e.amount, 0);
 
     return { day: dayLabel, amount: daySpent };
-  });
+  }), [expenses]);
 
   const quickCategories = [
     { name: 'Food', icon: Utensils, color: 'bg-[#EA3B35]/10 text-[#EA3B35] border-[#EA3B35]/20' },
@@ -73,7 +76,7 @@ export const HomeScreen: React.FC = () => {
           </div>
           <div className="text-3xl font-extrabold text-primary-var tracking-tight">{formatAmount(totalBalance)}</div>
           <div className="mt-3 text-[11px] text-secondary-var flex items-center justify-between pt-2 border-t border-theme">
-            <span>{accounts.length === 0 ? 'No active wallets' : `${includedAccounts.length} active wallet(s)`}</span>
+            <span>{accounts.length === 0 ? 'No active wallets' : `${accounts.filter(a => !a.isExcluded).length} active wallet(s)`}</span>
             {accounts.length > 0 ? (
               <button onClick={() => setIsTransferOpen(true)} className="text-[#EA3B35] hover:underline font-bold cursor-pointer">
                 Transfer &rarr;

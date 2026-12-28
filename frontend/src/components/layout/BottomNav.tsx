@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useIsAdmin, requestScrollTop } from '../../context/AdminContext';
 import {
   LayoutDashboard, Wallet, CalendarClock, Scale, History, Settings,
-  Plus, ArrowRightLeft, BarChart3, Menu, X, Database
+  Plus, ArrowRightLeft, BarChart3, Menu, X, Database, ShieldCheck
 } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
   const { activeTab, setActiveTab, setIsAddExpenseOpen, setIsTransferOpen, setIsExportImportOpen } = useApp();
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const isAdmin = useIsAdmin();
+
   const go = (tab: string) => {
-    setActiveTab(tab);
+    if (tab === activeTab) requestScrollTop();
+    else setActiveTab(tab);
     setMoreOpen(false);
   };
 
@@ -18,7 +22,8 @@ export const BottomNav: React.FC = () => {
     { id: 'planned', label: 'Planned', icon: CalendarClock },
     { id: 'debts', label: 'Debts', icon: Scale },
     { id: 'history', label: 'History', icon: History },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 'settings', label: 'Settings', icon: Settings },
+    ...(isAdmin ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck }] : []),
   ];
   const moreActive = moreItems.some(i => i.id === activeTab);
 

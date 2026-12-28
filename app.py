@@ -19,6 +19,14 @@ Serves the built React app from ./static_dist and a small JSON API:
     GET  /api/state[?since=N]    -> the user's whole ledger as one JSON document
     PUT  /api/state              -> save it (optimistic concurrency via baseVersion)
 
+  Admin only (Version 12; metadata only, never ledgers or balances):
+    GET    /api/admin/overview                 -> counts, platform split, user list
+    POST   /api/admin/users/<id>/toggle-suspend
+    POST   /api/admin/users/<id>/reset-password
+    DELETE /api/admin/users/<id>               -> deletes the user and the whole ledger (needs the username typed back)
+    POST   /api/admin/settings                 -> {"allowRegistration": true|false}
+    GET    /api/admin/backup-db                -> consistent snapshot of the SQLite file
+
 Environment variables (all optional):
     SECRET_KEY          session signing key (otherwise generated once into instance/secret_key)
     DATABASE_PATH       path of the SQLite file (default: instance/expense_tracker.db)
@@ -42,11 +50,12 @@ import secrets
 import smtplib
 import sqlite3
 import ssl
+import tempfile
 import threading
 import time
 import urllib.request
 from collections import deque
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from functools import wraps
 from urllib.parse import urlparse
@@ -55,7 +64,7 @@ from flask import Flask, Response, g, jsonify, request, send_from_directory, ses
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_VERSION = "11.0.0"  # Version 11 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
+APP_VERSION = "12.0.0"  # Version 12 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 STATIC_DIR = os.path.join(BASE_DIR, "static_dist")
@@ -164,6 +173,10 @@ CREATE TABLE IF NOT EXISTS email_codes (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_email_codes ON email_codes(user_id, purpose);
+CREATE TABLE IF NOT EXISTS app_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS login_failures (
     username TEXT NOT NULL,
     ts       REAL NOT NULL
@@ -183,6 +196,24 @@ def init_db() -> None:
         if "email" not in columns:  # Version 11: verified e-mail address (NULL = none)
             conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL")
+        # Version 12: admin / tracking columns. Each ALTER is safe to repeat and never touches existing data.
+        for column, ddl in (
+            ("is_admin", "INTEGER NOT NULL DEFAULT 0"),
+            ("is_suspended", "INTEGER NOT NULL DEFAULT 0"),
+            ("created_at", "TEXT"),
+            ("last_active_at", "TEXT"),
+            ("last_login_ip", "TEXT"),
+            ("last_device", "TEXT"),
+        ):
+            if column not in columns:
+                try:
+                    conn.execute(f"ALTER TABLE users ADD COLUMN {column} {ddl}")
+                except sqlite3.OperationalError:
+                    pass  # already there (another worker was faster)
+        conn.execute("UPDATE users SET created_at = datetime('now') WHERE created_at IS NULL")
+        # the first registered user is the owner: make them admin if nobody is yet
+        if conn.execute("SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1").fetchone() is None:
+            conn.execute("UPDATE users SET is_admin = 1 WHERE id = (SELECT MIN(id) FROM users)")
         conn.commit()
     finally:
         conn.close()
@@ -198,10 +229,73 @@ init_db()
 
 
 # --------------------------------------------------------------------------- helpers
+def get_setting(db, key: str, default=None):
+    row = db.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(db, key: str, value: str) -> None:
+    db.execute(
+        "INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, value),
+    )
+
+
 def registration_open(db) -> bool:
-    if os.environ.get("ALLOW_REGISTRATION") == "1":
+    """Open for the very first account; afterwards the admin switch wins, then ALLOW_REGISTRATION=1 from the WSGI file."""
+    if db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         return True
-    return db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+    chosen = get_setting(db, "allow_registration")
+    if chosen is not None:
+        return chosen == "1"
+    return os.environ.get("ALLOW_REGISTRATION") == "1"
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_device(user_agent: str, client_hint: str = "") -> str:
+    """Readable platform label from the User-Agent (and the app's own X-App-Client hint)."""
+    ua = (user_agent or "").lower()
+    if client_hint == "windows-app" or "pake" in ua or "expensetrackerapp" in ua:
+        return "Windows App"
+    if "android" in ua:
+        return "Android App"  # the APK is a WebView; a phone browser is also counted here
+    if "iphone" in ua or "ipad" in ua or "ipod" in ua:
+        return "iPhone / iOS"
+    if "windows" in ua and ("webview2" in ua or "tauri" in ua):
+        return "Windows App"
+    if any(k in ua for k in ("windows", "macintosh", "mac os x", "linux", "x11", "cros")):
+        return "Desktop Browser"
+    return "Other"
+
+
+def platform_of(device) -> str:
+    return {"Android App": "android", "Windows App": "windows", "iPhone / iOS": "ios",
+            "Desktop Browser": "web"}.get(device or "", "other")
+
+
+_last_touch: dict = {}
+
+
+def touch_user(db, user_id: int, force: bool = False) -> None:
+    """Remembers when / from where / on what the account was last used. Throttled to one write a minute."""
+    now = time.time()
+    if not force and now - _last_touch.get(user_id, 0) < 60:
+        return
+    if len(_last_touch) > 5000:
+        _last_touch.clear()
+    _last_touch[user_id] = now
+    device = parse_device(request.headers.get("User-Agent", ""), request.headers.get("X-App-Client", ""))
+    try:
+        db.execute(
+            "UPDATE users SET last_active_at = ?, last_login_ip = ?, last_device = ? WHERE id = ?",
+            (utc_now(), client_ip()[:64], device, user_id),
+        )
+        db.commit()
+    except sqlite3.OperationalError:  # database busy: tracking is best effort, never block the user
+        db.rollback()
 
 
 def error(message: str, status: int, **extra):
@@ -254,7 +348,7 @@ def api_guards():
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://ipwho.is; worker-src 'self' blob:; "
     "manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -277,16 +371,23 @@ def security_headers(resp):
     return resp
 
 
+SUSPENDED_MESSAGE = "This account has been suspended. Please contact the administrator."
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         uid = session.get("uid")
         if not uid:
             return error("Not signed in", 401)
-        row = get_db().execute("SELECT id, username, session_version FROM users WHERE id = ?", (uid,)).fetchone()
+        row = get_db().execute(
+            "SELECT id, username, session_version, is_admin, is_suspended FROM users WHERE id = ?", (uid,)
+        ).fetchone()
         if row is None or session.get("sv") != row["session_version"]:
             session.clear()  # unknown user, or the password was changed on another device
             return error("Not signed in", 401)
+        if row["is_suspended"]:  # /api/me explains it to the person and ends the session
+            return error(SUSPENDED_MESSAGE, 401, suspended=True)
         g.user = row
         return view(*args, **kwargs)
 
@@ -355,12 +456,21 @@ def me():
     db = get_db()
     has_users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0] > 0
     payload = {"authenticated": False, "canRegister": registration_open(db), "hasUsers": has_users,
-               "emailConfigured": mail_configured()}
+               "emailConfigured": mail_configured(), "isAdmin": False, "is_admin": False}
     uid = session.get("uid")
     if uid:
-        row = db.execute("SELECT username, email, session_version FROM users WHERE id = ?", (uid,)).fetchone()
+        row = db.execute(
+            "SELECT username, email, session_version, is_admin, is_suspended FROM users WHERE id = ?", (uid,)
+        ).fetchone()
         if row and session.get("sv") == row["session_version"]:
-            payload.update(authenticated=True, username=row["username"], email=row["email"])
+            if row["is_suspended"]:
+                session.clear()
+                payload.update(suspended=True, error=SUSPENDED_MESSAGE)
+            else:
+                is_admin = bool(row["is_admin"])
+                payload.update(authenticated=True, username=row["username"], email=row["email"],
+                               isAdmin=is_admin, is_admin=is_admin)
+                touch_user(db, uid)
     return jsonify(payload)
 
 
@@ -391,8 +501,11 @@ def register():
     except sqlite3.IntegrityError:
         return error("That username is already taken", 409)
     codes = _new_recovery_codes(db, cur.lastrowid)
+    if db.execute("SELECT 1 FROM users WHERE is_admin = 1 LIMIT 1").fetchone() is None:
+        db.execute("UPDATE users SET is_admin = 1 WHERE id = ?", (cur.lastrowid,))  # the owner
     db.commit()
     _start_session(cur.lastrowid, 0)
+    touch_user(db, cur.lastrowid, force=True)
     email_pending = None
     if email and mail_configured() and _email_available(db, email, cur.lastrowid):
         try:
@@ -415,7 +528,7 @@ def login():
     if rate_limited(f"login:{client_ip()}", 30, 600) or _too_many_failures(db, username):
         db.commit()
         return error("Too many failed attempts. Try again in a few minutes.", 429)
-    row = _find_user(db, username, "id, username, password_hash, session_version")
+    row = _find_user(db, username, "id, username, password_hash, session_version, is_suspended")
     # always verify a hash, so an unknown username takes as long as a wrong password
     valid = check_password_hash(row["password_hash"] if row else DUMMY_HASH, password) and row is not None
     if not valid:
@@ -425,7 +538,10 @@ def login():
         return error("Wrong username or password", 401)
     db.execute("DELETE FROM login_failures WHERE username = ?", (username.lower(),))
     db.commit()
+    if row["is_suspended"]:  # said only after the password was right, so it does not reveal accounts
+        return error(SUSPENDED_MESSAGE, 403, suspended=True)
     _start_session(row["id"], row["session_version"])
+    touch_user(db, row["id"], force=True)
     return jsonify({"username": row["username"]})
 
 
@@ -824,6 +940,7 @@ def _valid_state(data) -> bool:
 @app.get("/api/state")
 @login_required
 def get_state():
+    touch_user(get_db(), g.user["id"])
     row = get_db().execute(
         "SELECT data, version FROM app_state WHERE user_id = ?", (g.user["id"],)
     ).fetchone()
@@ -872,6 +989,191 @@ def put_state():
     if row is None:
         return error("State not found", 409, version=0, data=None)
     return error("Data was changed on another device", 409, version=row["version"], data=json.loads(row["data"]))
+
+
+# --------------------------------------------------------------------------- admin (Version 12)
+ONLINE_MINUTES = 15
+
+
+def admin_required(view):
+    """Signed in + admin + the CSRF header (also on GET). Non-admins get 404, as if the page did not exist."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if request.headers.get("X-Requested-With") != "ExpenseTracker":
+            return error("Bad request", 400)
+        if not g.user["is_admin"]:
+            return error("Not found", 404)
+        return view(*args, **kwargs)
+
+    return login_required(wrapped)
+
+
+def _parse_utc(text):
+    try:
+        return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _admin_user_row(r, now):
+    seen = _parse_utc(r["last_active_at"])
+    online = bool(seen and now - seen <= timedelta(minutes=ONLINE_MINUTES))
+    return {
+        "id": r["id"],
+        "username": r["username"],
+        "recovery_email": r["email"],
+        "is_admin": bool(r["is_admin"]),
+        "is_suspended": bool(r["is_suspended"]),
+        "created_at": r["created_at"],
+        "last_active_at": r["last_active_at"],
+        "last_login_ip": r["last_login_ip"],
+        "last_device": r["last_device"],
+        "platform": platform_of(r["last_device"]) if r["last_device"] else "unknown",
+        "online": online,
+        "active_today": bool(seen and now - seen <= timedelta(hours=24)),
+    }
+
+
+@app.get("/api/admin/overview")
+@admin_required
+def admin_overview():
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    rows = db.execute(
+        "SELECT id, username, email, is_admin, is_suspended, created_at, last_active_at, last_login_ip, last_device "
+        "FROM users ORDER BY COALESCE(last_active_at, created_at) DESC, id DESC"
+    ).fetchall()  # metadata only: nothing from app_state is ever read here
+    users = [_admin_user_row(r, now) for r in rows]
+    platforms = {"android": 0, "windows": 0, "ios": 0, "web": 0, "other": 0, "unknown": 0}
+    for u in users:
+        platforms[u["platform"]] = platforms.get(u["platform"], 0) + 1
+    return jsonify({
+        "stats": {
+            "total_users": len(users),
+            "active_today": sum(1 for u in users if u["active_today"]),
+            "online_now": sum(1 for u in users if u["online"]),
+            "suspended": sum(1 for u in users if u["is_suspended"]),
+            "platforms": platforms,
+        },
+        "allow_registration": registration_open(db),
+        "online_window_minutes": ONLINE_MINUTES,
+        "server_time": utc_now(),
+        "users": users,
+    })
+
+
+def _target_user(user_id: int):
+    row = get_db().execute(
+        "SELECT id, username, is_admin, is_suspended FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if row is None:
+        return None, error("User not found", 404)
+    if row["id"] == g.user["id"]:
+        return None, error("You cannot do this to your own admin account.", 400)
+    return row, None
+
+
+@app.post("/api/admin/users/<int:user_id>/toggle-suspend")
+@admin_required
+def admin_toggle_suspend(user_id: int):
+    target, err = _target_user(user_id)
+    if err:
+        return err
+    db = get_db()
+    suspend = 0 if target["is_suspended"] else 1
+    # no session change needed: every API call of a suspended user is refused with a clear message
+    db.execute("UPDATE users SET is_suspended = ? WHERE id = ?", (suspend, user_id))
+    db.commit()
+    app.logger.warning("admin %r %s user %r", g.user["username"], "suspended" if suspend else "reactivated", target["username"])
+    return jsonify({"ok": True, "is_suspended": bool(suspend)})
+
+
+@app.post("/api/admin/users/<int:user_id>/reset-password")
+@admin_required
+def admin_reset_password(user_id: int):
+    target, err = _target_user(user_id)
+    if err:
+        return err
+    if rate_limited(f"adminreset:{g.user['id']}", 20, 3600):
+        return error("Too many resets. Try again later.", 429)
+    new_password = str(_json_body().get("newPassword", ""))
+    generated = False
+    if not new_password:
+        generated = True
+        for _ in range(20):
+            new_password = secrets.token_urlsafe(9)  # 12 characters
+            if not _password_problem(new_password, target["username"]):
+                break
+    problem = _password_problem(new_password, target["username"])
+    if problem:
+        return error(problem, 400)
+    db = get_db()
+    db.execute("UPDATE users SET password_hash = ?, session_version = session_version + 1 WHERE id = ?",
+               (generate_password_hash(new_password, method=PASSWORD_METHOD), user_id))
+    db.execute("DELETE FROM login_failures WHERE username = ?", (target["username"].lower(),))
+    db.commit()
+    app.logger.warning("admin %r reset the password of %r", g.user["username"], target["username"])
+    result = {"ok": True}
+    if generated:
+        result["temporary_password"] = new_password  # shown once, never stored in clear text
+    return jsonify(result)
+
+
+@app.delete("/api/admin/users/<int:user_id>")
+@admin_required
+def admin_delete_user(user_id: int):
+    target, err = _target_user(user_id)
+    if err:
+        return err
+    if str(_json_body().get("confirmUsername", "")).strip().lower() != target["username"].lower():
+        return error("Type the username to confirm the deletion.", 400)
+    db = get_db()
+    db.execute("DELETE FROM users WHERE id = ?", (user_id,))  # foreign keys remove ledger, codes, e-mail codes
+    db.execute("DELETE FROM login_failures WHERE username = ?", (target["username"].lower(),))
+    db.commit()
+    app.logger.warning("admin %r deleted user %r", g.user["username"], target["username"])
+    return jsonify({"ok": True})
+
+
+@app.post("/api/admin/settings")
+@admin_required
+def admin_settings():
+    body = _json_body()
+    if not isinstance(body.get("allowRegistration"), bool):
+        return error("allowRegistration must be true or false", 400)
+    db = get_db()
+    set_setting(db, "allow_registration", "1" if body["allowRegistration"] else "0")
+    db.commit()
+    return jsonify({"ok": True, "allow_registration": registration_open(db)})
+
+
+@app.get("/api/admin/backup-db")
+@admin_required
+def admin_backup_db():
+    """A consistent copy of the whole database (it holds EVERY user's ledger and the password hashes: keep it private)."""
+    if rate_limited(f"adminbackup:{g.user['id']}", 6, 3600):
+        return error("Too many backups. Try again later.", 429)
+    fd, tmp_path = tempfile.mkstemp(dir=INSTANCE_DIR, suffix=".bak")
+    os.close(fd)
+    try:
+        src = sqlite3.connect(DATABASE_PATH, timeout=30)
+        dst = sqlite3.connect(tmp_path)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        with open(tmp_path, "rb") as fh:
+            data = fh.read()
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+    name = "expense_tracker_backup_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M") + ".db"
+    app.logger.warning("admin %r downloaded a database backup", g.user["username"])
+    return Response(data, mimetype="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @app.get("/api/health")

@@ -6,6 +6,7 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 12** | **Admin panel** (users, online/active, platform, location, suspend / reset / delete, registration switch, DB backup), phone & Windows-app **scroll fixes** (no cropping, every tab opens at the top, faster tab switching) |
 | **Version 11** | Forgot password by **e-mail code** (free via Gmail or Brevo), sign in with e-mail, **wallet card designs**, dark-mode dropdown fix, professional buttons |
 | **Version 10** | "Forgot password?" with one-time recovery codes (free, no email), username remembered on the device, owner reset tool |
 | **Version 9** | Link preview: shows the Expense Tracker card (name + picture) when the site address is shared in WhatsApp, Messenger or Facebook |
@@ -18,6 +19,31 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 12
+
+### Added: Admin panel
+- The **first account ever registered** becomes the administrator automatically. On an existing site the **oldest account** becomes admin when the site updates (the database migrates itself, nothing is lost). Only the admin sees **Admin Panel** (sidebar, or *More* on phones).
+- Dashboard: Total Users, Active Today (last 24 h), Online Now (last 15 min), Platform split (Android / Windows / iOS / Browser).
+- Users list (table on desktop, cards on phones) with search, status and platform filters: username, status badge (Online / Active / Inactive / Suspended), platform, location (city, country) + IP, joined date, last active.
+- Actions: **Reset password** (typed or auto-generated temporary password, shown once, user signed out everywhere), **Suspend / Activate** (blocked users see "This account has been suspended. Please contact the administrator."), **Delete** (type the username to confirm). The admin cannot suspend, reset or delete their own account.
+- **Allow new registrations** switch and **Download DB backup** (consistent SQLite copy).
+- Privacy: the admin API returns account information only. It never returns anybody's wallets or transactions.
+- Device label stored per sign-in: `Android App`, `Windows App`, `iPhone / iOS`, `Desktop Browser`. The Windows app announces itself with an `X-App-Client` header (its browser engine looks like Edge).
+- Location is looked up **in the admin's browser** from the stored IP via `ipwho.is` (the free PythonAnywhere server cannot call out). The CSP now allows that one address. If it is blocked, the panel just shows the IP.
+
+### Fixed: phone / Windows app layout and speed
+- Content is no longer cropped at the top or bottom (`100dvh`, safe-area insets, extra bottom padding).
+- One clean scroll area (`overscroll-behavior: contain`), no nested scroll traps.
+- **Every tab opens at the top.** Tapping the tab you are already on scrolls smoothly to the top.
+- Faster tab switching: derived numbers and lists are cached (`useMemo`), wallet cards are memoised, backdrop blur is lighter on phones.
+
+### Upgrade notes
+1. Push to GitHub, let the Action rebuild `static_dist/`, then `git pull` on PythonAnywhere and press **Reload**.
+2. Nothing else to configure. Existing accounts keep working.
+3. Stored IPs and device names are personal data: tell your users (see SECURITY.md).
 
 ---
 

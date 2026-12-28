@@ -129,7 +129,7 @@ interface FaceProps {
 }
 
 /** The themed card picture of a wallet. */
-export const WalletCardFace: React.FC<FaceProps> = ({ account, balanceText, negative, compact }) => {
+const WalletCardFaceBase: React.FC<FaceProps> = ({ account, balanceText, negative, compact }) => {
   const theme = resolveTheme(account);
   const Icon = typeIcon(account.cardType);
   const fg = theme.dark ? '#ffffff' : '#0f172a';
@@ -211,6 +211,9 @@ export const WalletCardFace: React.FC<FaceProps> = ({ account, balanceText, nega
     </div>
   );
 };
+
+/** Memoised: a card only repaints when its own wallet or balance text changes. */
+export const WalletCardFace = React.memo(WalletCardFaceBase);
 
 interface PickerProps {
   value: string;                 // theme id, or 'classic'

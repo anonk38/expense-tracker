@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Wallet, Plus, ArrowRightLeft, CreditCard, Landmark, PiggyBank, Banknote, Trash2, EyeOff, CheckCircle2,
@@ -41,17 +41,24 @@ export const AccountsScreen: React.FC = () => {
     return `${currency}${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  const includedAccounts = accounts.filter(a => !a.isExcluded);
-  const totalNetBalance = includedAccounts.reduce((sum, a) => sum + a.currentBalance, 0);
+  const totalNetBalance = useMemo(
+    () => accounts.filter(a => !a.isExcluded).reduce((sum, a) => sum + a.currentBalance, 0),
+    [accounts]
+  );
 
   // Sections that actually contain wallets, in the user's chosen order
-  const groups = walletGroupOrder
-    .map(type => ({ type, items: accounts.filter(a => a.cardType === type) }))
-    .filter(g => g.items.length > 0);
+  const groups = useMemo(
+    () => walletGroupOrder
+      .map(type => ({ type, items: accounts.filter(a => a.cardType === type) }))
+      .filter(g => g.items.length > 0),
+    [accounts, walletGroupOrder]
+  );
 
   // Wallets with an unknown type (e.g. imported from another app) still get shown
-  const knownTypes = new Set<string>(walletGroupOrder);
-  const strays = accounts.filter(a => !knownTypes.has(a.cardType));
+  const strays = useMemo(() => {
+    const knownTypes = new Set<string>(walletGroupOrder);
+    return accounts.filter(a => !knownTypes.has(a.cardType));
+  }, [accounts, walletGroupOrder]);
 
   const iconButton =
     'p-1.5 rounded-lg text-secondary-var hover:text-primary-var hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default';
@@ -64,7 +71,7 @@ export const AccountsScreen: React.FC = () => {
           <span className="text-xs font-bold text-secondary-var uppercase tracking-wider">Primary Net Cash Flow Balance</span>
           <div className="text-3xl font-extrabold text-primary-var tracking-tight mt-1">{formatAmount(totalNetBalance)}</div>
           <p className="text-xs text-secondary-var mt-1">
-            Calculated from {includedAccounts.length} active wallet(s)
+            Calculated from {accounts.filter(a => !a.isExcluded).length} active wallet(s)
           </p>
         </div>
 

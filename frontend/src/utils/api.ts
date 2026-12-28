@@ -22,6 +22,38 @@ export interface MeResponse {
   emailConfigured: boolean;
   canRegister: boolean;
   hasUsers: boolean;
+  isAdmin?: boolean;
+  suspended?: boolean;
+  error?: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  recovery_email: string | null;
+  is_admin: boolean;
+  is_suspended: boolean;
+  created_at: string | null;
+  last_active_at: string | null;
+  last_login_ip: string | null;
+  last_device: string | null;
+  platform: 'android' | 'windows' | 'ios' | 'web' | 'other' | 'unknown';
+  online: boolean;
+  active_today: boolean;
+}
+
+export interface AdminOverview {
+  stats: {
+    total_users: number;
+    active_today: number;
+    online_now: number;
+    suspended: number;
+    platforms: Record<string, number>;
+  };
+  allow_registration: boolean;
+  online_window_minutes: number;
+  server_time: string;
+  users: AdminUser[];
 }
 
 export interface StateResponse {
@@ -40,6 +72,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The Windows app (Pake / Tauri) uses WebView2, whose user agent looks like Edge, so it announces itself. */
+const isDesktopWrapper = (): boolean => {
+  const w = window as unknown as Record<string, unknown>;
+  return !!(w.__TAURI__ || w.__TAURI_INTERNALS__ || w.pake);
+};
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -48,6 +86,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'ExpenseTracker',
+        ...(isDesktopWrapper() ? { 'X-App-Client': 'windows-app' } : {}),
       },
       credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -100,6 +139,38 @@ export const api = {
     request<StateResponse>('GET', since === undefined ? '/api/state' : `/api/state?since=${since}`),
   putState: (data: SyncData, baseVersion: number) =>
     request<{ version: number }>('PUT', '/api/state', { data, baseVersion }),
+
+  // Admin panel (server answers 404 to non-admins)
+  adminOverview: () => request<AdminOverview>('GET', '/api/admin/overview'),
+  adminToggleSuspend: (id: number) =>
+    request<{ ok: boolean; is_suspended: boolean }>('POST', `/api/admin/users/${id}/toggle-suspend`),
+  adminResetPassword: (id: number, newPassword?: string) =>
+    request<{ ok: boolean; temporary_password?: string }>('POST', `/api/admin/users/${id}/reset-password`, newPassword ? { newPassword } : {}),
+  adminDeleteUser: (id: number, confirmUsername: string) =>
+    request<{ ok: boolean }>('DELETE', `/api/admin/users/${id}`, { confirmUsername }),
+  adminSetRegistration: (allowRegistration: boolean) =>
+    request<{ ok: boolean; allow_registration: boolean }>('POST', '/api/admin/settings', { allowRegistration }),
+  adminBackupDb: async (): Promise<void> => {
+    const res = await fetch('/api/admin/backup-db', {
+      headers: { 'X-Requested-With': 'ExpenseTracker' },
+      credentials: 'same-origin',
+    });
+    if (!res.ok) {
+      let msg = `Backup failed (${res.status})`;
+      try { msg = (await res.json()).error || msg; } catch { /* ignore */ }
+      throw new ApiError(res.status, msg);
+    }
+    const blob = await res.blob();
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'expense_tracker_backup.db';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  },
 };
 
 /** Removes every locally cached copy of the user's data (used on logout / account switch). */

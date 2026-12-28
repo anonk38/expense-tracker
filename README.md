@@ -28,7 +28,7 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
 
 </div>
 
-> **Current release: Version 11** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 12** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)

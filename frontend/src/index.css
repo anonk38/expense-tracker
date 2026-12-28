@@ -73,6 +73,16 @@ input[type='datetime-local'], input[type='date'], input[type='time'] {
   }
 }
 
+/* The one primary scroll area: no scroll chaining / rubber-banding into the page */
+.app-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scroll-padding-top: 0.5rem;
+}
+
 /* Safe areas for the iPhone notch / home indicator (installed app) */
 .safe-top { padding-top: env(safe-area-inset-top); }
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
@@ -437,4 +447,17 @@ input:-webkit-autofill:focus {
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .glass-btn-primary, .glass-card, .wallet-face { transition: none !important; }
+}
+
+/* ---- Version 12: smoother scrolling on phones and the Windows app ----
+   Large backdrop blurs force the GPU to re-blur everything behind a card on every scroll frame.
+   On small screens a much lighter blur looks almost identical and scrolls far better. */
+@media (max-width: 767px) {
+  .glass-panel, .glass-card, .glass-card-interactive:hover, .glass-btn-secondary, .glass-chip, .glass-input {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

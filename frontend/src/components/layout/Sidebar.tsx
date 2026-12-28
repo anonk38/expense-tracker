@@ -1,11 +1,13 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { APP_VERSION_LABEL } from '../../version';
-import { LayoutDashboard, Wallet, CalendarClock, Scale, History, Settings, Plus, ArrowRightLeft, BarChart3 } from 'lucide-react';
+import { useIsAdmin, requestScrollTop } from '../../context/AdminContext';
+import { LayoutDashboard, Wallet, CalendarClock, Scale, History, Settings, ShieldCheck, Plus, ArrowRightLeft, BarChart3 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab, setIsAddExpenseOpen, setIsTransferOpen } = useApp();
 
+  const isAdmin = useIsAdmin();
   const navItems = [
     { id: 'home', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'accounts', label: 'Wallets & Cards', icon: Wallet },
@@ -14,6 +16,7 @@ export const Sidebar: React.FC = () => {
     { id: 'debts', label: 'Debts & Receivables', icon: Scale },
     { id: 'history', label: 'Transaction History', icon: History },
     { id: 'settings', label: 'Settings', icon: Settings },
+    ...(isAdmin ? [{ id: 'admin', label: 'Admin Panel', icon: ShieldCheck }] : []),
   ];
 
   return (
@@ -49,7 +52,7 @@ export const Sidebar: React.FC = () => {
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => (activeTab === item.id ? requestScrollTop() : setActiveTab(item.id))}
                 className={`w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                   isActive
                     ? 'glass-btn-primary text-white'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BarChart3, TrendingUp, TrendingDown, PiggyBank, PieChart as PieChartIcon, Calendar, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell } from 'recharts';
@@ -14,7 +14,7 @@ export const AnalyticsScreen: React.FC = () => {
   };
 
   // Filter expenses based on selected timeRange
-  const filteredExpenses = expenses.filter(e => {
+  const filteredExpenses = useMemo(() => expenses.filter(e => {
     const eDate = new Date(e.date);
     const now = new Date();
 
@@ -26,25 +26,28 @@ export const AnalyticsScreen: React.FC = () => {
       return eDate >= thirtyDaysAgo;
     }
     return true;
-  });
+  }), [expenses, timeRange]);
 
-  const totalIncome = filteredExpenses.filter(e => e.type === 'INCOME').reduce((s, e) => s + e.amount, 0);
-  const totalExpense = filteredExpenses.filter(e => e.type === 'EXPENSE').reduce((s, e) => s + e.amount, 0);
+  const { totalIncome, totalExpense, categoryData } = useMemo(() => {
+    let inc = 0;
+    let exp = 0;
+    const map: { [cat: string]: number } = {};
+    for (const e of filteredExpenses) {
+      if (e.type === 'INCOME') inc += e.amount;
+      else if (e.type === 'EXPENSE') {
+        exp += e.amount;
+        map[e.category] = (map[e.category] || 0) + e.amount;
+      }
+    }
+    return {
+      totalIncome: inc,
+      totalExpense: exp,
+      categoryData: Object.keys(map).map(cat => ({ name: cat, amount: map[cat] })).sort((a, b) => b.amount - a.amount),
+    };
+  }, [filteredExpenses]);
   const netSavings = totalIncome - totalExpense;
   const savingsRate = totalIncome > 0 ? Math.max(0, Math.round((netSavings / totalIncome) * 100)) : 0;
 
-  // Category Breakdown Data for Pie Chart & Bar Chart
-  const categoryMap: { [cat: string]: number } = {};
-  filteredExpenses
-    .filter(e => e.type === 'EXPENSE')
-    .forEach(e => {
-      categoryMap[e.category] = (categoryMap[e.category] || 0) + e.amount;
-    });
-
-  const categoryData = Object.keys(categoryMap).map(cat => ({
-    name: cat,
-    amount: categoryMap[cat]
-  })).sort((a, b) => b.amount - a.amount);
 
   // Income vs Expense Comparison Bar Chart Data
   const incomeVsExpenseData = [

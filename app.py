@@ -659,20 +659,50 @@ def mail_configured() -> bool:
     return bool(os.environ.get("MAIL_USER") and os.environ.get("MAIL_PASSWORD"))
 
 
-def send_email(to: str, subject: str, text: str) -> None:
-    """Sends one plain-text mail through Brevo (HTTPS API) or SMTP (Gmail by default). Raises MailError."""
+def _build_code_html(title_text: str, code: str, footer_text: str) -> str:
+    safe_code = html.escape(code)
+    safe_title = html.escape(title_text)
+    safe_footer = html.escape(footer_text)
+    return f"""
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 28px 20px; background-color: #ffffff; color: #111827;">
+  <div style="border: 1px solid #e5e7eb; border-radius: 14px; padding: 32px 24px; text-align: center;">
+    <div style="font-size: 13px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: #6b7280; margin-bottom: 12px;">
+      Expense Tracker
+    </div>
+    <p style="font-size: 16px; color: #1f2937; margin: 0 0 20px 0;">
+      {safe_title}
+    </p>
+    <div style="display: inline-block; background-color: #f3f4f6; border: 1px dashed #9ca3af; border-radius: 10px; padding: 14px 28px; margin-bottom: 10px;">
+      <span style="font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #111827; user-select: all; -webkit-user-select: all; -moz-user-select: all; cursor: pointer;">{safe_code}</span>
+    </div>
+    <div style="font-size: 12px; color: #6b7280; margin-bottom: 24px;">
+      Tap or click the code above to select &amp; copy
+    </div>
+    <p style="font-size: 13px; line-height: 1.6; color: #4b5563; margin: 0;">
+      {safe_footer}
+    </p>
+  </div>
+</div>
+"""
+
+
+def send_email(to: str, subject: str, text: str, html_body: str = "") -> None:
+    """Sends one mail (plain text + optional HTML) through Brevo (HTTPS API) or SMTP (Gmail by default). Raises MailError."""
     if not mail_configured() or not EMAIL_RE.match(to):
         raise MailError("mail is not configured")
     name = os.environ.get("MAIL_FROM_NAME", "Expense Tracker")
     sender = _mail_sender()
     try:
         if os.environ.get("BREVO_API_KEY"):
-            payload = json.dumps({
+            data = {
                 "sender": {"name": name, "email": sender},
                 "to": [{"email": to}],
                 "subject": subject,
                 "textContent": text,
-            }).encode("utf-8")
+            }
+            if html_body:
+                data["htmlContent"] = html_body
+            payload = json.dumps(data).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.brevo.com/v3/smtp/email", data=payload, method="POST",
                 headers={"api-key": os.environ["BREVO_API_KEY"], "content-type": "application/json",
@@ -685,6 +715,8 @@ def send_email(to: str, subject: str, text: str) -> None:
         msg["From"] = f"{name} <{sender}>"
         msg["To"] = to
         msg.set_content(text)
+        if html_body:
+            msg.add_alternative(html_body, subtype="html")
         host = os.environ.get("MAIL_HOST", "smtp.gmail.com")
         port = int(os.environ.get("MAIL_PORT", "587"))
         with smtplib.SMTP(host, port, timeout=15) as smtp:
@@ -696,11 +728,11 @@ def send_email(to: str, subject: str, text: str) -> None:
         raise MailError("could not send the mail") from exc
 
 
-def _send_in_background(to: str, subject: str, text: str) -> None:
+def _send_in_background(to: str, subject: str, text: str, html_body: str = "") -> None:
     """Fire-and-forget, so an unknown account and a known one answer equally fast."""
     def work():
         try:
-            send_email(to, subject, text)
+            send_email(to, subject, text, html_body)
         except MailError:
             pass  # already logged
 
@@ -709,31 +741,31 @@ def _send_in_background(to: str, subject: str, text: str) -> None:
 
 MAIL_TEXTS = {
     "reset": (
-        "Your Expense Tracker password reset code",
-        "Your password reset code is: {code}\n\nIt works for 15 minutes and only once. If you did not ask for it, "
-        "ignore this mail: your password stays the same.\n\n"
-        "আপনার পাসওয়ার্ড রিসেট কোড: {code}\nকোডটি ১৫ মিনিট কাজ করবে। আপনি না চাইলে এই মেইল উপেক্ষা করুন।\n",
+        "Your Password Reset Code",
+        "Your password reset code is:",
+        "It works for 15 minutes and only once. If you didn't ask for it, ignore this mail — your password stays the same.",
     ),
     "verify": (
-        "Confirm your e-mail for Expense Tracker",
-        "Your confirmation code is: {code}\n\nType it in the app to confirm this e-mail address. It works for 15 "
-        "minutes. If you did not ask for it, ignore this mail.\n\n"
-        "আপনার নিশ্চিতকরণ কোড: {code}\nঅ্যাপে কোডটি লিখে ইমেইল নিশ্চিত করুন। কোডটি ১৫ মিনিট কাজ করবে।\n",
+        "Confirm Your E-mail Address",
+        "Your confirmation code is:",
+        "Type it in the app to confirm this e-mail address. It works for 15 minutes. If you didn't ask for it, ignore this mail.",
     ),
 }
 
 
 def _mail_text(kind: str, code: str):
-    subject, body = MAIL_TEXTS[kind]
-    return subject, body.format(code=code)
+    subject, title_text, footer_text = MAIL_TEXTS[kind]
+    text_body = f"{title_text} {code}\n\n{footer_text}\n"
+    html_body = _build_code_html(title_text, code, footer_text)
+    return subject, text_body, html_body
 
 
 def _send_code_mail(to: str, code: str, kind: str, background: bool = False) -> None:
-    subject, body = _mail_text(kind, code)
+    subject, text_body, html_body = _mail_text(kind, code)
     if background:
-        _send_in_background(to, subject, body)
+        _send_in_background(to, subject, text_body, html_body)
     else:
-        send_email(to, subject, body)
+        send_email(to, subject, text_body, html_body)
 
 
 def _find_user(db, identifier: str, columns: str):
@@ -846,10 +878,10 @@ def forgot_email_reset():
     db.commit()
     app.logger.warning("password reset by e-mail code for %r from %s", user["username"][:32], client_ip())
     _send_in_background(
-        user["email"], "Your Expense Tracker password was changed",
+        user["email"],
+        "Your Expense Tracker Password Was Changed",
         "Your password was just changed with an e-mailed code. If this was not you, use "
-        "Forgot password again right away, or ask the person who runs the site.\n\n"
-        "আপনার পাসওয়ার্ড এইমাত্র বদলানো হয়েছে। এটি আপনি না করলে এখনই আবার Forgot password ব্যবহার করুন।\n",
+        "Forgot password again right away, or ask the person who runs the site.\n",
     )
     return jsonify({"ok": True})
 

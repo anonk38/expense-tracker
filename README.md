@@ -1,22 +1,30 @@
 
 <div align="center">
 
-# Expense Tracker Web
+<img src="assets/icon.png" alt="Expense Tracker Logo" width="110" />
+
+# Expense Tracker
 
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
-Works on iPhone, laptop browser, and as a standalone Windows desktop app with the same data.
+Works on Android, iPhone, laptop browser, and as a standalone Windows desktop app with the same data.
+
+<p align="center">
+  <a href="https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.apk">
+    <img src="assets/btn-android.svg" alt="Download for Android (.apk)" height="62" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi">
+    <img src="assets/btn-windows.svg" alt="Download for Windows (.msi)" height="62" />
+  </a>
+</p>
 
 ![Version](https://img.shields.io/badge/Version-11-EA3B35?style=for-the-badge)
+![Android](https://img.shields.io/badge/Android-.apk_Installer-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
-![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/License-Apache_2.0-green?style=for-the-badge)
-
-<br />
-
-[![Download Windows App](https://img.shields.io/badge/Download-Windows%20App%20(.msi)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi)
-[![Download Android App](https://img.shields.io/badge/Download-Android%20App%20(.apk)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.apk)
 
 </div>
 
@@ -28,7 +36,7 @@ Works on iPhone, laptop browser, and as a standalone Windows desktop app with th
 3. [Project structure](#project-structure)
 4. [Run it locally](#run-it-locally)
 5. [Deploy on PythonAnywhere](#deploy-on-pythonanywhere)
-6. [Download & install (Windows, iPhone, laptop)](#download--install)
+6. [Download & install](#download--install)
 7. [Updating to a new version](#updating-to-a-new-version)
 8. [Configuration](#configuration)
 9. [API](#api)
@@ -64,7 +72,7 @@ Works on iPhone, laptop browser, and as a standalone Windows desktop app with th
 **Everywhere**
 - Private **login** with **Forgot password** recovery (one-time recovery codes + optional Email OTP via Gmail / Brevo).
 - The same data on every device (automatic sync, offline friendly).
-- Standalone **Windows desktop app** (`.msi` installer), iPhone and laptop layouts, installable like an app, improved **Dark Mode** UI consistency, privacy mask, 4-digit PIN lock.
+- Standalone **Android app** (`.apk`) and **Windows desktop app** (`.msi`), plus iPhone and laptop browser layouts, improved **Dark Mode** UI consistency, privacy mask, 4-digit PIN lock.
 - Export JSON / CSV / PDF, import JSON backups.
 
 ## How it works
@@ -72,12 +80,13 @@ Works on iPhone, laptop browser, and as a standalone Windows desktop app with th
 
 ```
 
-iPhone (PWA)     ─┐                    ┌────────────────────────────┐
-Windows App (.msi)├──  HTTPS  ───────► │ Flask (app.py) on          │
-Laptop browser   ─┘   JSON API         │ PythonAnywhere             │
+Android App (.apk) ─┐
+Windows App (.msi) ─┤                    ┌────────────────────────────┐
+iPhone (PWA)       ─├──  HTTPS  ───────► │ Flask (app.py) on          │
+Laptop browser     ─┘   JSON API         │ PythonAnywhere             │
 │  • login (sessions)        │
-React app (built into static_dist/)    │  • /api/state  ◄── SQLite  │
-served by the same Flask app           │    one ledger per user     │
+React app (built into static_dist/)      │  • /api/state  ◄── SQLite  │
+served by the same Flask app             │    one ledger per user     │
 └────────────────────────────┘
 
 ```
@@ -96,6 +105,7 @@ app.py                      Flask app: JSON API + serves the built frontend
 wsgi_pythonanywhere.py      Contents for the PythonAnywhere WSGI file
 requirements.txt            Python dependency (Flask)
 CHANGELOG.md                Every version, with before / after
+assets/                     App icon and README download buttons
 .github/workflows/          GitHub Action that builds the frontend into static_dist/
 static_dist/                Built website (created by the Action, do not edit by hand)
 instance/                   Created at runtime: SQLite database + secret key (never committed)
@@ -144,8 +154,14 @@ ls static_dist                                              # index.html must be
 
 ## Download & install
 
+* **Android App (`.apk`):**
+1. [Download `ExpenseTracker.apk`](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.apk) from the latest Release.
+2. Open the downloaded `.apk` file on your phone to install.
+3. **Note:** If Android asks for permission, enable **Install unknown apps** (or tap **Install anyway** if Google Play Protect prompts).
+
+
 * **Windows Desktop App (`.msi`):**
-1. [Download `ExpenseTracker.msi`](https://www.google.com/url?sa=E&source=gmail&q=https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi) from the latest Release.
+1. [Download `ExpenseTracker.msi`](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi) from the latest Release.
 2. Double-click the `.msi` file to install it like a regular Windows app.
 3. **Note:** If Windows shows a *"Windows protected your PC"* SmartScreen warning, click **More info** → **Run anyway**.
 4. Once installed, it opens in its own standalone window and automatically stays synced with the live web app.
@@ -161,7 +177,7 @@ ls static_dist                                              # index.html must be
 3. PythonAnywhere Bash console: `bash ~/deploy.sh` (finds the folder your site runs from, matches it to GitHub, reloads the site
 and prints a report). Copy `deploy.sh` from this repository to your home folder once: `cp ~/expense-tracker-web/deploy.sh ~/deploy.sh`.
 Without the script: `cd ~/expense-tracker-web && git pull`
-4. **Web** tab → **Reload**. On iPhone, close and reopen the app once. (Windows desktop app users receive web updates automatically.)
+4. **Web** tab → **Reload**. On iPhone, close and reopen the app once. (Windows & Android app users receive web updates automatically.)
 
 Your data is stored on the server in `instance/expense_tracker.db` and is not touched by updates.
 See [CHANGELOG.md](CHANGELOG.md) for upgrade notes of each version.
@@ -241,7 +257,7 @@ The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
 
 | Version | Summary |
 | --- | --- |
-| **11** | Windows desktop app (`.msi` installer), Gmail/Brevo Email OTP for Forgot Password, improved Dark Mode consistency, 20 new Wallet Card designs |
+| **11** | Windows desktop app (`.msi`), Android app (`.apk`), Gmail/Brevo Email OTP for Forgot Password, improved Dark Mode consistency, 20 new Wallet Card designs |
 | **10** | Forgot password with recovery codes, remembered username, owner reset tool |
 | **9** | Link preview card when the site address is shared in WhatsApp / Messenger / Facebook |
 | **8** | Security hardening (18-point audit), see [SECURITY.md](SECURITY.md) |

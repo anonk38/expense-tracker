@@ -18,7 +18,7 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
   </a>
 </p>
 
-![Version](https://img.shields.io/badge/Version-11-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-12-EA3B35?style=for-the-badge)
 ![Android](https://img.shields.io/badge/Android-.apk_Installer-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
@@ -68,6 +68,12 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
 - Planned / recurring payments (daily, weekly, monthly, yearly) with pay and skip.
 - Debts and receivables with partial settlement.
 - Analytics and budget limit (weekly, monthly or custom).
+
+**Admin panel (administrator only)**
+- Dashboard with Total Users, Active Today, Online Now and platform split (Android / Windows / iPhone / Browser).
+- Searchable user list with status, platform, location (city, country), IP, joined and last-active time.
+- Reset a password, suspend / activate or delete an account, switch new registrations on or off, download a database backup.
+- Account information only: the admin can never see anybody's wallets or transactions. The first registered account becomes the admin.
 
 **Everywhere**
 - Private **login** with **Forgot password** recovery (one-time recovery codes + optional Email OTP via Gmail / Brevo).
@@ -190,7 +196,7 @@ Optional environment variables (set them in the WSGI file):
 | --- | --- |
 | `SECRET_KEY` | Session signing key. If unset, one is generated once into `instance/secret_key`. |
 | `DATABASE_PATH` | Location of the SQLite file (default `instance/expense_tracker.db`). |
-| `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. |
+| `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. The admin panel switch overrides this once it has been used. |
 | `CSP_DISABLE=1` | Emergency switch: turns the Content-Security-Policy header off. |
 | `SITE_URL` | Optional full address for link previews, e.g. `https://yourname.pythonanywhere.com` (default: detected). |
 | `MAIL_USER` / `MAIL_PASSWORD` | Gmail address and 16-character App Password for Forgot Password OTP emails. |
@@ -206,6 +212,11 @@ Optional environment variables (set them in the WSGI file):
 | `GET /api/state[?since=N]` | Download the ledger and its version |
 | `PUT /api/state` | Save the ledger (rejected with 409 if another device saved first) |
 | `GET /api/health` | Health check, returns the app version |
+| `GET /api/admin/overview` | Admin only: user list and statistics (account information, never ledgers) |
+| `POST /api/admin/users/<id>/toggle-suspend`, `/reset-password` | Admin only: suspend / activate, reset a password |
+| `DELETE /api/admin/users/<id>` | Admin only: delete an account (needs the username as confirmation) |
+| `POST /api/admin/settings` | Admin only: allow or close new registrations |
+| `GET /api/admin/backup-db` | Admin only: download a database backup |
 
 ## Forgot password
 
@@ -250,6 +261,7 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 * Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite `__Host-` cookie; login and API rate limits;
 strict Content-Security-Policy and security headers; same-origin + CSRF-header checks; validated imports; no `eval`.
 The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
+* The admin panel stores each user's last IP address, device name and activity time; the location lookup runs in the admin's browser via `ipwho.is`. The admin's *Download DB backup* contains every ledger and all password hashes, so keep it private.
 * Back up `instance/expense_tracker.db` (download it from the PythonAnywhere Files tab) and use *Export JSON* in the app now and then.
 * Forgot the password? In a Bash console: `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, register again, then import your JSON backup.
 
@@ -257,6 +269,7 @@ The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
 
 | Version | Summary |
 | --- | --- |
+| **12** | **Admin panel** (users, online / active, platform, location, suspend / reset / delete, registration switch, DB backup); phone and Windows-app scroll fixes (no cropping, every tab opens at the top, faster tab switching) |
 | **11** | Windows desktop app (`.msi`), Android app (`.apk`), Gmail/Brevo Email OTP for Forgot Password, improved Dark Mode consistency, 20 new Wallet Card designs |
 | **10** | Forgot password with recovery codes, remembered username, owner reset tool |
 | **9** | Link preview card when the site address is shared in WhatsApp / Messenger / Facebook |

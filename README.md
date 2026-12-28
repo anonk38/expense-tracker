@@ -1,19 +1,25 @@
+
 <div align="center">
 
 # Expense Tracker Web
 
 **Your money in one private place: bank accounts, bKash / Nagad / Rocket, cash, DPS and savings.**
-Works on iPhone and laptop with the same data.
+Works on iPhone, laptop browser, and as a standalone Windows desktop app with the same data.
 
-![Version](https://img.shields.io/badge/Version-10-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-11-EA3B35?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-Vite_·_Tailwind-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?style=for-the-badge)
+![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/License-Apache_2.0-green?style=for-the-badge)
+
+<br />
+
+[![Download Windows App](https://img.shields.io/badge/Download-Windows%20App%20(.msi)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi)
 
 </div>
 
-> **Current release: Version 10** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 11** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -21,19 +27,22 @@ Works on iPhone and laptop with the same data.
 3. [Project structure](#project-structure)
 4. [Run it locally](#run-it-locally)
 5. [Deploy on PythonAnywhere](#deploy-on-pythonanywhere)
-6. [Install on iPhone and laptop](#install-on-iphone-and-laptop)
+6. [Download & install (Windows, iPhone, laptop)](#download--install)
 7. [Updating to a new version](#updating-to-a-new-version)
 8. [Configuration](#configuration)
 9. [API](#api)
-10. [Security and backups](#security-and-backups)
-11. [Version history](#version-history)
-12. [Credits and license](#credits-and-license)
+10. [Forgot password](#forgot-password)
+11. [Mobile banking charges](#mobile-banking-charges)
+12. [Security and backups](#security-and-backups)
+13. [Version history](#version-history)
+14. [Credits and license](#credits-and-license)
 
 ## Features
 
 **Wallets**
 - Wallet types: Bank Account, **Mobile Banking** (quick presets for **bKash, Nagad, Rocket, Upay**), Cash,
   **DPS / Fixed Deposit**, Savings, Investment, Credit Card.
+- **20 new Wallet Card designs** for a personalized dashboard look.
 - **Edit** any wallet: name, provider, type, colour, balance, "exclude from net balance".
 - **Reorder** wallets, and rearrange whole sections (for example Savings first, then Bank, then Mobile Banking).
   Each section shows its own total.
@@ -52,20 +61,24 @@ Works on iPhone and laptop with the same data.
 - Analytics and budget limit (weekly, monthly or custom).
 
 **Everywhere**
-- Private **login**; the same data on every device (automatic sync, offline friendly).
-- iPhone and laptop layouts, installable like an app, dark mode, privacy mask, 4-digit PIN lock.
+- Private **login** with **Forgot password** recovery (one-time recovery codes + optional Email OTP via Gmail / Brevo).
+- The same data on every device (automatic sync, offline friendly).
+- Standalone **Windows desktop app** (`.msi` installer), iPhone and laptop layouts, installable like an app, improved **Dark Mode** UI consistency, privacy mask, 4-digit PIN lock.
 - Export JSON / CSV / PDF, import JSON backups.
 
 ## How it works
 
+
 ```
- iPhone (PWA)  ─┐                    ┌────────────────────────────┐
-                ├──  HTTPS  ───────► │ Flask (app.py) on          │
- Laptop browser ─┘   JSON API        │ PythonAnywhere             │
-                                     │  • login (sessions)        │
- React app (built into static_dist/) │  • /api/state  ◄── SQLite  │
- served by the same Flask app        │    one ledger per user     │
-                                     └────────────────────────────┘
+
+iPhone (PWA)     ─┐                    ┌────────────────────────────┐
+Windows App (.msi)├──  HTTPS  ───────► │ Flask (app.py) on          │
+Laptop browser   ─┘   JSON API         │ PythonAnywhere             │
+│  • login (sessions)        │
+React app (built into static_dist/)    │  • /api/state  ◄── SQLite  │
+served by the same Flask app           │    one ledger per user     │
+└────────────────────────────┘
+
 ```
 
 - The React app keeps a local copy for offline use and sends every change to the server about a second later.
@@ -75,7 +88,9 @@ Works on iPhone and laptop with the same data.
 
 ## Project structure
 
+
 ```
+
 app.py                      Flask app: JSON API + serves the built frontend
 wsgi_pythonanywhere.py      Contents for the PythonAnywhere WSGI file
 requirements.txt            Python dependency (Flask)
@@ -84,10 +99,11 @@ CHANGELOG.md                Every version, with before / after
 static_dist/                Built website (created by the Action, do not edit by hand)
 instance/                   Created at runtime: SQLite database + secret key (never committed)
 frontend/                   React 19 + Vite + Tailwind + TypeScript source
-  src/version.ts            Version number shown in the app
-  src/context/AppContext.tsx  App state, wallet / transaction logic, server sync
-  src/utils/walletTypes.ts  Wallet types, sections, bKash/Nagad/Rocket presets, ordering helpers
-  src/components/           screens, modals, layout, login
+src/version.ts            Version number shown in the app
+src/context/AppContext.tsx  App state, wallet / transaction logic, server sync
+src/utils/walletTypes.ts  Wallet types, sections, bKash/Nagad/Rocket presets, ordering helpers
+src/components/           screens, modals, layout, login
+
 ```
 
 ## Run it locally
@@ -95,43 +111,56 @@ frontend/                   React 19 + Vite + Tailwind + TypeScript source
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python app.py                                           # API on http://127.0.0.1:5000
+python app.py                                           # API on [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 cd frontend && npm install && npm run dev               # app on http://localhost:5173 (proxies /api)
+
 ```
 
 ## Deploy on PythonAnywhere
 
 1. Push this repository to GitHub (branch `main`). In **Settings → Actions → General → Workflow permissions**
-   choose *Read and write permissions*. The **Build frontend** action builds the site into `static_dist/` and commits it.
+choose *Read and write permissions*. The **Build frontend** action builds the site into `static_dist/` and commits it.
 2. In a PythonAnywhere **Bash console**:
-   ```bash
-   git clone https://github.com/YOUR_USER/YOUR_REPO.git expense-tracker-web
-   cd expense-tracker-web
-   mkvirtualenv --python=/usr/bin/python3.12 expense-venv     # a Python version your account offers
-   pip install -r requirements.txt
-   ls static_dist                                              # index.html must be there
-   ```
+```bash
+git clone [https://github.com/YOUR_USER/YOUR_REPO.git](https://github.com/YOUR_USER/YOUR_REPO.git) expense-tracker-web
+cd expense-tracker-web
+mkvirtualenv --python=/usr/bin/python3.12 expense-venv     # a Python version your account offers
+pip install -r requirements.txt
+ls static_dist                                              # index.html must be there
+
+```
+
+
 3. **Web** tab → *Add a new web app* → *Manual configuration* (same Python version).
-   - Virtualenv: `/home/YOUR_USERNAME/.virtualenvs/expense-venv`
-   - WSGI file: replace its content with `wsgi_pythonanywhere.py` and set `PROJECT_DIR`
-   - Turn on **Force HTTPS**
+* Virtualenv: `/home/YOUR_USERNAME/.virtualenvs/expense-venv`
+* WSGI file: replace its content with `wsgi_pythonanywhere.py` and set `PROJECT_DIR`
+* Turn on **Force HTTPS**
+
+
 4. Press **Reload**, open `https://YOUR_USERNAME.pythonanywhere.com` and create your account
-   (the first account is the owner; registration then closes).
+(the first account is the owner; registration then closes).
 
-## Install on iPhone and laptop
+## Download & install
 
-- **iPhone:** open the site in **Safari**, tap Share, then **Add to Home Screen**.
-- **Laptop:** use the browser, or Chrome / Edge → *Install app*.
+* **Windows Desktop App (`.msi`):**
+1. [Download `ExpenseTracker.msi`](https://www.google.com/url?sa=E&source=gmail&q=https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi) from the latest Release.
+2. Double-click the `.msi` file to install it like a regular Windows app.
+3. **Note:** If Windows shows a *"Windows protected your PC"* SmartScreen warning, click **More info** → **Run anyway**.
+4. Once installed, it opens in its own standalone window and automatically stays synced with the live web app.
+
+
+* **iPhone:** open the site in **Safari**, tap Share, then **Add to Home Screen**.
+* **Laptop browser:** use the browser, or Chrome / Edge → *Install app*.
 
 ## Updating to a new version
 
 1. Replace the project files in your repository with the new version and push to GitHub.
 2. Wait for the **Build frontend** action (Actions tab) to finish; it commits the new `static_dist/`.
 3. PythonAnywhere Bash console: `bash ~/deploy.sh` (finds the folder your site runs from, matches it to GitHub, reloads the site
-   and prints a report). Copy `deploy.sh` from this repository to your home folder once: `cp ~/expense-tracker-web/deploy.sh ~/deploy.sh`.
-   Without the script: `cd ~/expense-tracker-web && git pull`
-4. **Web** tab → **Reload**. On iPhone, close and reopen the app once.
+and prints a report). Copy `deploy.sh` from this repository to your home folder once: `cp ~/expense-tracker-web/deploy.sh ~/deploy.sh`.
+Without the script: `cd ~/expense-tracker-web && git pull`
+4. **Web** tab → **Reload**. On iPhone, close and reopen the app once. (Windows desktop app users receive web updates automatically.)
 
 Your data is stored on the server in `instance/expense_tracker.db` and is not touched by updates.
 See [CHANGELOG.md](CHANGELOG.md) for upgrade notes of each version.
@@ -141,17 +170,19 @@ See [CHANGELOG.md](CHANGELOG.md) for upgrade notes of each version.
 Optional environment variables (set them in the WSGI file):
 
 | Variable | Meaning |
-|---|---|
+| --- | --- |
 | `SECRET_KEY` | Session signing key. If unset, one is generated once into `instance/secret_key`. |
 | `DATABASE_PATH` | Location of the SQLite file (default `instance/expense_tracker.db`). |
 | `ALLOW_REGISTRATION=1` | Let anyone create an account (each user has a private ledger). Default: only the first account. |
 | `CSP_DISABLE=1` | Emergency switch: turns the Content-Security-Policy header off. |
 | `SITE_URL` | Optional full address for link previews, e.g. `https://yourname.pythonanywhere.com` (default: detected). |
+| `MAIL_USER` / `MAIL_PASSWORD` | Gmail address and 16-character App Password for Forgot Password OTP emails. |
+| `BREVO_API_KEY` / `MAIL_FROM` | Brevo HTTPS API credentials for Forgot Password OTP emails (alternative to Gmail). |
 
 ## API
 
 | Method and path | Purpose |
-|---|---|
+| --- | --- |
 | `GET /api/me` | Login status and whether registration is open |
 | `POST /api/register`, `/api/login`, `/api/logout` | Account and session |
 | `POST /api/change-password` | Change password |
@@ -161,18 +192,27 @@ Optional environment variables (set them in the WSGI file):
 
 ## Forgot password
 
-- **Recovery codes.** Every account gets 8 one-time codes when it is created (and can make new ones in *Settings > Account & Sync*).
-  On the sign-in page tap **Forgot password?**, enter the username, one code and a new password. Data is never touched.
-  Save the codes somewhere safe, not only on the phone.
-- **Forgot the username?** The sign-in page pre-fills it on devices you used before. Otherwise the owner can list names (below).
-- **Lost the codes too?** The person who runs the site fixes it in a PythonAnywhere Bash console, without losing data:
-  ```bash
-  cd ~/expense-tracker-web
-  workon expense-venv                       # your virtualenv name
-  python reset_password.py --list           # shows the usernames
-  python reset_password.py YOUR_USERNAME    # asks for a new password (hidden typing)
-  ```
-  If you set `DATABASE_PATH` in the WSGI file, run `export DATABASE_PATH=...` with the same path first.
+* **Recovery codes.** Every account gets 8 one-time codes when it is created (and can make new ones in *Settings > Account & Sync*).
+On the sign-in page tap **Forgot password?**, enter the username, one code and a new password. Data is never touched.
+Save the codes somewhere safe, not only on the phone.
+* **E-mail OTP (optional).** To let users reset a password with an e-mailed code, add ONE of these to the PythonAnywhere WSGI file (examples are in `wsgi_pythonanywhere.py`), then press **Reload**:
+* **A) Gmail** (free PythonAnywhere accounts may only send through Gmail): turn on 2-step verification, create an *App password* at `https://myaccount.google.com/apppasswords`, then set `os.environ["MAIL_USER"]` and `os.environ["MAIL_PASSWORD"]`.
+* **B) Brevo** (HTTPS API, free plan ~300 mails/day): create an API key, verify a sender address, then set `os.environ["BREVO_API_KEY"]` and `os.environ["MAIL_FROM"]`.
+* Test in *Settings > Account & Sync > Recovery e-mail*. If the code does not arrive, check the spam folder and the server error log on the PythonAnywhere Web tab.
+
+
+* **Forgot the username?** The sign-in page pre-fills it on devices you used before. Otherwise the owner can list names (below).
+* **Lost the codes too?** The person who runs the site fixes it in a PythonAnywhere Bash console, without losing data:
+```bash
+cd ~/expense-tracker-web
+workon expense-venv                       # your virtualenv name
+python reset_password.py --list           # shows the usernames
+python reset_password.py YOUR_USERNAME    # asks for a new password (hidden typing)
+
+```
+
+
+If you set `DATABASE_PATH` in the WSGI file, run `export DATABASE_PATH=...` with the same path first.
 
 ## Mobile banking charges
 
@@ -182,7 +222,7 @@ The charge is calculated from the amount, can be overwritten, and is saved as an
 Default rates (editable in *Settings → Mobile Banking Charges*; operators change them, so check your provider):
 
 | Provider | Send Money | Cash Out | NPSB / bank |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | bKash | Tk 5 (free up to Tk 50) | 1.85% agent, 1.395% Priyo agent, 1.49% ATM | 0.85% |
 | Nagad | Tk 5 | 1.25% app, 1.5% USSD | 1.5% |
 | Rocket | free | 1.8% agent, 0.9% ATM | 0.85% |
@@ -190,16 +230,17 @@ Default rates (editable in *Settings → Mobile Banking Charges*; operators chan
 
 ## Security and backups
 
-- Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite `__Host-` cookie; login and API rate limits;
-  strict Content-Security-Policy and security headers; same-origin + CSRF-header checks; validated imports; no `eval`.
-  The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
-- Back up `instance/expense_tracker.db` (download it from the PythonAnywhere Files tab) and use *Export JSON* in the app now and then.
-- Forgot the password? In a Bash console: `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, register again, then import your JSON backup.
+* Passwords are hashed (PBKDF2-SHA256); sessions use an HttpOnly, Secure, SameSite `__Host-` cookie; login and API rate limits;
+strict Content-Security-Policy and security headers; same-origin + CSRF-header checks; validated imports; no `eval`.
+The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
+* Back up `instance/expense_tracker.db` (download it from the PythonAnywhere Files tab) and use *Export JSON* in the app now and then.
+* Forgot the password? In a Bash console: `sqlite3 instance/expense_tracker.db "DELETE FROM users;"`, register again, then import your JSON backup.
 
 ## Version history
 
 | Version | Summary |
-|---|---|
+| --- | --- |
+| **11** | Windows desktop app (`.msi` installer), Gmail/Brevo Email OTP for Forgot Password, improved Dark Mode consistency, 20 new Wallet Card designs |
 | **10** | Forgot password with recovery codes, remembered username, owner reset tool |
 | **9** | Link preview card when the site address is shared in WhatsApp / Messenger / Facebook |
 | **8** | Security hardening (18-point audit), see [SECURITY.md](SECURITY.md) |
@@ -216,22 +257,8 @@ Details and before / after tables: [CHANGELOG.md](CHANGELOG.md).
 ## Credits and license
 
 Built on the open-source [expense-tracker](https://github.com/nabil24024004/expense-tracker) by nabil24024004
-(Apache License 2.0); see [NOTICE](NOTICE). This project is released under the Apache License 2.0, see [LICENSE](LICENSE).
+(Apache License 2.0); see [NOTICE](https://www.google.com/search?q=NOTICE). This project is released under the Apache License 2.0, see [LICENSE](https://www.google.com/search?q=LICENSE).
 
+```
 
-## E-mail for "Forgot password" (optional, free)
-
-Without this the site works as before (recovery codes). To let people reset a password with an e-mailed code, add ONE of these
-to the PythonAnywhere WSGI file (examples are in `wsgi_pythonanywhere.py`), then press **Reload**:
-
-**A) Gmail** (free PythonAnywhere accounts may only send through Gmail):
-1. Turn on 2-step verification for the Google account.
-2. Open https://myaccount.google.com/apppasswords and create an *App password*.
-3. `os.environ["MAIL_USER"] = "you@gmail.com"` and `os.environ["MAIL_PASSWORD"] = "the 16 letters"`.
-Google sometimes changes its server addresses; if mails stop, PythonAnywhere's firewall list may be out of date (try Brevo).
-
-**B) Brevo** (HTTPS API, free plan about 300 mails/day): create an API key, verify a sender address, then
-`os.environ["BREVO_API_KEY"] = "..."` and `os.environ["MAIL_FROM"] = "your verified sender"`.
-
-Test: sign in > Settings > Account & Sync > *Recovery e-mail*. If the code does not arrive, check the spam folder and the
-server error log on the PythonAnywhere Web tab.
+```

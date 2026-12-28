@@ -10,8 +10,8 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
 
 <p align="center">
   <a href="https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.apk">
-    <img src="assets/btn-android.svg" alt="Download for Android (.apk)" height="62" />
-  </a>
+  <img src="assets/btn-android.svg" alt="Download for Android (.apk)" height="62" />
+</a>
   &nbsp;&nbsp;
   <a href="https://github.com/anonk38/expense-tracker/releases/latest/download/ExpenseTracker.msi">
     <img src="assets/btn-windows.svg" alt="Download for Windows (.msi)" height="62" />

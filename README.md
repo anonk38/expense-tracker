@@ -18,7 +18,7 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
   </a>
 </p>
 
-![Version](https://img.shields.io/badge/Version-12-EA3B35?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-12-10B981?style=for-the-badge)
 ![Android](https://img.shields.io/badge/Android-.apk_Installer-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
@@ -284,11 +284,8 @@ The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
 
 Details and before / after tables: [CHANGELOG.md](CHANGELOG.md).
 
-## Credits and license
+## License and credits
 
-Built on the open-source [expense-tracker](https://github.com/nabil24024004/expense-tracker) by nabil24024004
-(Apache License 2.0); see [NOTICE](https://www.google.com/search?q=NOTICE). This project is released under the Apache License 2.0, see [LICENSE](https://www.google.com/search?q=LICENSE).
+Created and maintained by **anonk38**: [Facebook profile](https://www.facebook.com/anonk3814) · [GitHub](https://github.com/anonk38).
 
-```
-
-```
+This project is released under the Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).

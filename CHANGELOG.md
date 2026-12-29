@@ -41,7 +41,7 @@ login screen, in the sidebar and at the bottom of Settings).
 - Faster tab switching: derived numbers and lists are cached (`useMemo`), wallet cards are memoised, backdrop blur is lighter on phones.
 
 ### Changed: new logo
-- New logo (wallet with a gold coin, teal) for the website, installed app, Android / Windows apps and link previews. Features are unchanged.
+- New logo (flat white wallet on green) for the website, installed app, Android / Windows apps and link previews. Features are unchanged.
 - `play-store/` holds the Google Play files: 512x512 store icon, 1024x500 feature graphic, adaptive icon layers (foreground, background, monochrome).
 - The Android `.apk` and Windows `.msi` keep their old icon until you rebuild them with the new `assets/icon.png`.
 

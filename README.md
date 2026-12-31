@@ -18,7 +18,7 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
   </a>
 </p>
 
-![Version](https://img.shields.io/badge/Version-12-10B981?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-14-10B981?style=for-the-badge)
 ![Android](https://img.shields.io/badge/Android-.apk_Installer-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 ![Windows](https://img.shields.io/badge/Windows-.msi_Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Flask-SQLite-3776AB?style=for-the-badge&logo=python&logoColor=white)
@@ -28,7 +28,7 @@ Works on Android, iPhone, laptop browser, and as a standalone Windows desktop ap
 
 </div>
 
-> **Current release: Version 12** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
+> **Current release: Version 14** (see [CHANGELOG.md](CHANGELOG.md) for what changed in every version, with before / after).
 
 ## Contents
 1. [Features](#features)
@@ -226,6 +226,7 @@ Save the codes somewhere safe, not only on the phone.
 * **E-mail OTP (optional).** To let users reset a password with an e-mailed code, add ONE of these to the PythonAnywhere WSGI file (examples are in `wsgi_pythonanywhere.py`), then press **Reload**:
 * **A) Gmail** (free PythonAnywhere accounts may only send through Gmail): turn on 2-step verification, create an *App password* at `https://myaccount.google.com/apppasswords`, then set `os.environ["MAIL_USER"]` and `os.environ["MAIL_PASSWORD"]`.
 * **B) Brevo** (HTTPS API, free plan ~300 mails/day): create an API key, verify a sender address, then set `os.environ["BREVO_API_KEY"]` and `os.environ["MAIL_FROM"]`.
+* **Check it:** *Admin Panel > E-mail delivery > Send test e-mail* shows the provider and explains setup errors. To stop mails landing in Spam, use Brevo with **your own authenticated domain** (a `@gmail.com` sender is weak). Step by step: [docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md).
 * Test in *Settings > Account & Sync > Recovery e-mail*. If the code does not arrive, check the spam folder and the server error log on the PythonAnywhere Web tab.
 
 
@@ -269,6 +270,7 @@ The full audit and your own to-do list are in [SECURITY.md](SECURITY.md).
 
 | Version | Summary |
 | --- | --- |
+| **14** | Phone and tablet layout fixes, Spam hint, admin **Send test e-mail**, Brevo setup guide ([docs/EMAIL_SETUP.md](docs/EMAIL_SETUP.md)) |
 | **12** | **Admin panel** (users, online / active, platform, location, suspend / reset / delete, registration switch, DB backup); phone and Windows-app scroll fixes (no cropping, every tab opens at the top, faster tab switching) |
 | **11** | Windows desktop app (`.msi`), Android app (`.apk`), Gmail/Brevo Email OTP for Forgot Password, improved Dark Mode consistency, 20 new Wallet Card designs |
 | **10** | Forgot password with recovery codes, remembered username, owner reset tool |

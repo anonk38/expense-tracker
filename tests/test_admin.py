@@ -153,6 +153,6 @@ check(call(ua_win, "get", "/api/admin/backup-db").status_code == 404, "backup is
 
 # misc
 check("https://ipwho.is" in site.app.test_client().get("/api/health").headers["Content-Security-Policy"], "CSP allows ipwho.is")
-check(site.app.test_client().get("/api/health").get_json()["version"] == "12.0.0", "health reports Version 12")
+check(site.app.test_client().get("/api/health").get_json()["version"] == "14.0.0", "health reports Version 14")
 print("\nALL PASSED" if not failed else "\nSOME FAILED")
 sys.exit(1 if failed else 0)

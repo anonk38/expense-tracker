@@ -216,18 +216,18 @@ export const SettingsScreen: React.FC = () => {
             <p className="text-xs text-secondary-var">
               Set a 4+ digit PIN to lock the application when left unattended.
             </p>
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
               <input
                 type="password"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
                 placeholder="Enter 4-digit PIN"
                 maxLength={8}
-                className="glass-input rounded-xl px-4 py-2 text-sm text-primary-var focus:outline-none"
+                className="w-full sm:flex-1 min-w-0 glass-input rounded-xl px-4 py-2 text-sm text-primary-var focus:outline-none"
               />
               <button
                 onClick={handleSetPin}
-                className="px-4 py-2 rounded-xl glass-btn-primary text-white text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl glass-btn-primary text-white text-xs font-bold cursor-pointer"
               >
                 Enable Security Lock
               </button>

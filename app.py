@@ -26,6 +26,7 @@ Serves the built React app from ./static_dist and a small JSON API:
     DELETE /api/admin/users/<id>               -> deletes the user and the whole ledger (needs the username typed back)
     POST   /api/admin/settings                 -> {"allowRegistration": true|false}
     GET    /api/admin/backup-db                -> consistent snapshot of the SQLite file
+    POST   /api/admin/test-email               -> sends a test mail and explains any failure (admin only)
 
 Environment variables (all optional):
     SECRET_KEY          session signing key (otherwise generated once into instance/secret_key)
@@ -38,6 +39,7 @@ Environment variables (all optional):
     MAIL_USER, MAIL_PASSWORD   Gmail address + 16-character Google "App password" (works on free PythonAnywhere)
     BREVO_API_KEY, MAIL_FROM   Brevo API key + a sender address verified in Brevo (HTTPS API, free 300 mails/day)
     MAIL_FROM_NAME             display name in the mail (default: Expense Tracker)
+    MAIL_REPLY_TO              optional address people can reply to
     MAIL_HOST, MAIL_PORT       other SMTP server (default smtp.gmail.com:587; paid PythonAnywhere accounts only)
 """
 import hashlib
@@ -53,10 +55,12 @@ import ssl
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import formataddr, formatdate, make_msgid
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -64,7 +68,7 @@ from flask import Flask, Response, g, jsonify, request, send_from_directory, ses
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_VERSION = "12.0.0"  # Version 12 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
+APP_VERSION = "14.0.0"  # Version 14 (keep in sync with frontend/src/version.ts and CHANGELOG.md)
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 STATIC_DIR = os.path.join(BASE_DIR, "static_dist")
@@ -646,11 +650,41 @@ def recovery_generate():
 
 # --------------------------------------------------------------------------- e-mail (forgot password by e-mail)
 class MailError(Exception):
-    pass
+    """Mail could not be sent. `hint` is a short, secret-free explanation shown only to the admin test button."""
+
+    def __init__(self, message: str, hint: str = ""):
+        super().__init__(message)
+        self.hint = hint
 
 
 def _mail_sender() -> str:
     return os.environ.get("MAIL_FROM") or os.environ.get("MAIL_USER") or ""
+
+
+def mail_provider() -> str:
+    if os.environ.get("BREVO_API_KEY") and _mail_sender():
+        return "brevo"
+    if os.environ.get("MAIL_USER") and os.environ.get("MAIL_PASSWORD"):
+        return "smtp"
+    return "none"
+
+
+def _mail_failure_hint(exc: Exception) -> str:
+    """Explains a mail failure to the admin without ever including keys or passwords."""
+    if isinstance(exc, urllib.error.HTTPError):
+        detail = ""
+        try:
+            detail = str(json.loads(exc.read(2000).decode("utf-8", "replace")).get("message", ""))[:160]
+        except Exception:
+            pass
+        if exc.code in (401, 403):
+            return f"Brevo refused the request ({exc.code}). Check BREVO_API_KEY, and that the sender address is verified in Brevo. {detail}".strip()
+        return f"Brevo answered {exc.code}. {detail}".strip()
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return "The mail server rejected the login. Check MAIL_USER and the App Password in the WSGI file."
+    if isinstance(exc, (OSError, smtplib.SMTPException)):
+        return "Could not reach the mail server (a free PythonAnywhere account can only use Gmail SMTP or the allowed API services)."
+    return "Unexpected mail error. See the server error log."
 
 
 def mail_configured() -> bool:
@@ -689,9 +723,10 @@ def _build_code_html(title_text: str, code: str, footer_text: str) -> str:
 def send_email(to: str, subject: str, text: str, html_body: str = "") -> None:
     """Sends one mail (plain text + optional HTML) through Brevo (HTTPS API) or SMTP (Gmail by default). Raises MailError."""
     if not mail_configured() or not EMAIL_RE.match(to):
-        raise MailError("mail is not configured")
+        raise MailError("mail is not configured", "E-mail is not set up. Add BREVO_API_KEY and MAIL_FROM (or MAIL_USER and MAIL_PASSWORD).")
     name = os.environ.get("MAIL_FROM_NAME", "Expense Tracker")
     sender = _mail_sender()
+    reply_to = os.environ.get("MAIL_REPLY_TO", "").strip()
     try:
         if os.environ.get("BREVO_API_KEY"):
             data = {
@@ -702,6 +737,8 @@ def send_email(to: str, subject: str, text: str, html_body: str = "") -> None:
             }
             if html_body:
                 data["htmlContent"] = html_body
+            if EMAIL_RE.match(reply_to):
+                data["replyTo"] = {"email": reply_to}
             payload = json.dumps(data).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.brevo.com/v3/smtp/email", data=payload, method="POST",
@@ -712,8 +749,13 @@ def send_email(to: str, subject: str, text: str, html_body: str = "") -> None:
                 return
         msg = EmailMessage()
         msg["Subject"] = subject
-        msg["From"] = f"{name} <{sender}>"
+        msg["From"] = formataddr((name, sender))
         msg["To"] = to
+        msg["Date"] = formatdate(localtime=False)
+        msg["Message-ID"] = make_msgid(domain=sender.split("@")[-1] or None)
+        msg["Auto-Submitted"] = "auto-generated"  # tells other mail systems this is a system message
+        if EMAIL_RE.match(reply_to):
+            msg["Reply-To"] = reply_to
         msg.set_content(text)
         if html_body:
             msg.add_alternative(html_body, subtype="html")
@@ -725,7 +767,7 @@ def send_email(to: str, subject: str, text: str, html_body: str = "") -> None:
             smtp.send_message(msg)
     except Exception as exc:  # never include the message body (it holds a code) in the log
         app.logger.error("sending mail failed: %s: %s", type(exc).__name__, str(exc)[:200])
-        raise MailError("could not send the mail") from exc
+        raise MailError("could not send the mail", _mail_failure_hint(exc)) from exc
 
 
 def _send_in_background(to: str, subject: str, text: str, html_body: str = "") -> None:
@@ -1088,6 +1130,7 @@ def admin_overview():
             "platforms": platforms,
         },
         "allow_registration": registration_open(db),
+        "mail": {"configured": mail_configured(), "provider": mail_provider(), "sender": _mail_sender()},
         "online_window_minutes": ONLINE_MINUTES,
         "server_time": utc_now(),
         "users": users,
@@ -1165,6 +1208,33 @@ def admin_delete_user(user_id: int):
     db.commit()
     app.logger.warning("admin %r deleted user %r", g.user["username"], target["username"])
     return jsonify({"ok": True})
+
+
+@app.post("/api/admin/test-email")
+@admin_required
+def admin_test_email():
+    """Sends one test mail (in the same design as the real code mails) so the admin can check the Brevo / Gmail setup."""
+    if rate_limited(f"testmail:{g.user['id']}", 5, 600):
+        return error("Too many tests. Wait a few minutes.", 429)
+    provider = mail_provider()
+    if provider == "none":
+        return jsonify({"ok": False, "provider": provider,
+                        "detail": "E-mail is not set up yet. Add BREVO_API_KEY and MAIL_FROM (or MAIL_USER and MAIL_PASSWORD) "
+                                  "to the PythonAnywhere WSGI file, then press Reload."})
+    to = str(_json_body().get("to", "")).strip()
+    if not to:
+        row = get_db().execute("SELECT email FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+        to = (row["email"] or "") if row else ""
+    if not EMAIL_RE.match(to):
+        return error("Type the e-mail address to send the test to.", 400)
+    text = "This is a test email from your Expense Tracker site.\n\nIf you see it in your inbox (not in Spam), email delivery works.\n"
+    try:
+        send_email(to, "Expense Tracker Test Email", text,
+                   _build_code_html("This is a test email. Your code would appear here:", "123456",
+                                    "If you see this in your inbox (not in Spam), email delivery works."))
+    except MailError as exc:
+        return jsonify({"ok": False, "provider": provider, "detail": exc.hint or "Could not send the mail. See the server error log."})
+    return jsonify({"ok": True, "provider": provider, "detail": f"Test mail sent to {to}. Check the inbox and the Spam folder."})
 
 
 @app.post("/api/admin/settings")

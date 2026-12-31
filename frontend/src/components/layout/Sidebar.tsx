@@ -20,7 +20,7 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="hidden md:flex w-64 shrink-0 glass-panel border-r border-theme flex-col justify-between p-4 select-none relative z-30 overflow-y-auto">
+    <aside className="hidden lg:flex w-64 shrink-0 glass-panel border-r border-theme flex-col justify-between p-4 select-none relative z-30 overflow-y-auto">
       <div className="space-y-6">
         {/* Quick Log Action Buttons */}
         <div className="space-y-2 pt-1">

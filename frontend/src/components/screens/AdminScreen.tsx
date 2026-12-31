@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api, ApiError } from '../../utils/api';
 import type { AdminOverview, AdminUser } from '../../utils/api';
+import { AdminEmailCard } from './AdminEmailCard';
 
 /* ---------- client-side geo-IP (the server only stores the IP) ---------- */
 
@@ -295,6 +296,8 @@ export const AdminScreen: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <AdminEmailCard mail={data?.mail} />
 
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">

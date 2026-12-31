@@ -66,10 +66,23 @@ input[type='datetime-local'], input[type='date'], input[type='time'] {
   appearance: none;
 }
 
-/* iOS zooms the page when a focused input is below 16px */
-@media (max-width: 767px) {
+/* iOS zooms the page when a focused input is below 16px (phones and tablets) */
+@media (max-width: 767px), (pointer: coarse) {
   input, textarea, select {
     font-size: 16px !important;
+  }
+}
+
+/* Touch screens: small buttons get a bigger invisible tap area (about 6px on every side) without moving anything,
+   so fingers hit them reliably. Buttons that are already positioned (absolute / fixed / sticky) are left alone. */
+@media (pointer: coarse) {
+  button:not(.absolute):not(.fixed):not(.sticky):not(.relative):not([disabled]) {
+    position: relative;
+  }
+  button:not([disabled])::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
 }
 

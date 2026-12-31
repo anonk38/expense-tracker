@@ -33,6 +33,11 @@ Version 11 note: **Forgot password by e-mail** uses 6-digit codes (hashed, 15 mi
 Version 9 note: the page tells search engines not to list it (`noindex`, `robots.txt`), and the address placed in the link-preview
 tags is validated and HTML-escaped, so a forged `Host` header cannot inject anything.
 
+Version 13 note: `POST /api/admin/test-email` is admin only (everyone else gets 404), needs the CSRF header, is rate limited (5 per
+10 minutes) and its answers never contain the API key or password; error hints are short and secret-free. The mail code is only
+ever sent to the address on the verified account (or the address the admin types into the test box). Mail logs record the error type,
+never the code or the message. The phone/tablet CSS changes add no scripts or external requests, so the Content-Security-Policy is unchanged.
+
 ## What only you can do
 
 0. **Save your recovery codes** (Settings > Account & Sync > Recovery codes) in a safe place that is not only your phone.

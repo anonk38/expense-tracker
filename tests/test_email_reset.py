@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app as site
 
 sent = []
-site.send_email = lambda to, subject, text: sent.append((to, subject, text))
+site.send_email = lambda to, subject, text, html_body="": sent.append((to, subject, text))
 H = {"X-Requested-With": "ExpenseTracker"}
 
 def client():
@@ -77,7 +77,7 @@ check(post(client(), "/api/login", username="nabil", password="S3cure-pass-1").s
 check(c.get("/api/state").status_code == 401, "old session signed out")
 check(post(anon, "/api/forgot/email-reset", identifier="nabil", code=code, newPassword="Another-pass-44").status_code == 400, "code is single use")
 time.sleep(0.2)
-check("password was changed" in sent[-1][1], "notification mail after reset")
+check("password was changed" in sent[-1][1].lower(), "notification mail after reset")
 
 # 5 wrong guesses destroy the code
 db = site.sqlite3.connect(os.environ["DATABASE_PATH"]); db.execute("DELETE FROM email_codes"); db.commit(); db.close()

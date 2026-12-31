@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MailCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { api, ApiError } from '../../utils/api';
+import { SpamHint } from './SpamHint';
 
 interface Props {
   email: string;
@@ -49,9 +50,9 @@ export const EmailVerify: React.FC<Props> = ({ email, onVerified, onCancel }) =>
         <MailCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#EA3B35]" />
         <span>
           We sent a 6-digit code to <b className="text-primary-var break-all">{email}</b>. It works for 15 minutes.
-          Check the spam folder too.
         </span>
       </div>
+      <SpamHint />
       {error && (
         <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 text-xs font-semibold flex items-start space-x-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />

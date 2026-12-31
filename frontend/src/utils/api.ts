@@ -51,6 +51,7 @@ export interface AdminOverview {
     platforms: Record<string, number>;
   };
   allow_registration: boolean;
+  mail: { configured: boolean; provider: 'brevo' | 'smtp' | 'none'; sender: string };
   online_window_minutes: number;
   server_time: string;
   users: AdminUser[];
@@ -150,6 +151,8 @@ export const api = {
     request<{ ok: boolean }>('DELETE', `/api/admin/users/${id}`, { confirmUsername }),
   adminSetRegistration: (allowRegistration: boolean) =>
     request<{ ok: boolean; allow_registration: boolean }>('POST', '/api/admin/settings', { allowRegistration }),
+  adminTestEmail: (to?: string) =>
+    request<{ ok: boolean; provider: string; detail: string }>('POST', '/api/admin/test-email', to ? { to } : {}),
   adminBackupDb: async (): Promise<void> => {
     const res = await fetch('/api/admin/backup-db', {
       headers: { 'X-Requested-With': 'ExpenseTracker' },

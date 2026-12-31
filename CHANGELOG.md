@@ -6,6 +6,7 @@ login screen, in the sidebar and at the bottom of Settings).
 
 | Release | Headline |
 |---|---|
+| **Version 14** | Phone and tablet layout fixes found by a real-browser audit, "check Spam" hint, admin **Send test e-mail** card, Brevo setup guide, mail test fix |
 | **Version 12** | **Admin panel** (users, online/active, platform, location, suspend / reset / delete, registration switch, DB backup), phone & Windows-app **scroll fixes** (no cropping, every tab opens at the top, faster tab switching) |
 | **Version 11** | Forgot password by **e-mail code** (free via Gmail or Brevo), sign in with e-mail, **wallet card designs**, dark-mode dropdown fix, professional buttons |
 | **Version 10** | "Forgot password?" with one-time recovery codes (free, no email), username remembered on the device, owner reset tool |
@@ -19,6 +20,59 @@ login screen, in the sidebar and at the bottom of Settings).
 | **Version 2** | Edit and delete transactions (buttons visible on phones too) |
 | **Version 1** | First web release: Flask + SQLite backend, login, cross-device sync, installable phone app |
 | *Before* | Open-source desktop/Android app (single device, no login, data only in the browser) |
+
+---
+
+## Version 14
+
+Built on top of the current site (new logo, favicon, robots.txt, README credits and the new e-mail design are all kept unchanged).
+
+### Added
+- **Admin panel: E-mail delivery card.** Shows whether Brevo or Gmail is used and the sender address (never a key), and has a
+  **Send test e-mail** button that sends a test in the same design as the real code mails. When it fails it explains why
+  (wrong key, sender not verified in Brevo, bad Gmail App Password). Endpoint `POST /api/admin/test-email`: admin only (others get 404),
+  CSRF header required, rate limited to 5 per 10 minutes.
+- **Spam hint** after a code is sent (sign-up e-mail verification and Forgot password by e-mail): "No e-mail yet? Check your Spam / Junk
+  folder and tap Not spam", also in Bengali.
+- **Mail headers:** `Date`, `Message-ID` and `Auto-Submitted` on SMTP mail, optional `MAIL_REPLY_TO` (SMTP and Brevo). Brevo and Gmail
+  errors are turned into short, secret-free explanations for the admin test button.
+- **Guide `docs/EMAIL_SETUP.md`** (Gmail quick start; Brevo with your own domain: API key, SPF / DKIM / DMARC, sender, test).
+  The permanent fix for Spam is a Brevo-authenticated domain. A `@gmail.com` address as sender through Brevo is weak because the mail
+  does not come from Google's servers.
+- `tests/phone_audit.cjs`: repeatable browser audit for phone / tablet layout.
+
+### Fixed: phone and tablet layout (found by testing the real built site at five device sizes)
+- **Settings (phones):** the PIN box pushed "Enable Security Lock" about 24 px off the screen, so the page scrolled sideways.
+- **Tablets in portrait (about 768 px):** the side menu appeared from 768 px and squeezed the page into 512 px, so Wallets buttons were cut
+  off and History needed sideways scrolling. The bottom bar now stays until 1024 px; the side menu appears on iPad landscape and laptops.
+- **History filters** wrap onto several lines instead of running off the screen.
+- **Small buttons:** icon buttons were 24 to 28 px. On touch screens every button now has an invisible 6 px extra tap area, with no change
+  to the layout.
+- **iPad zoom:** text boxes use 16 px on every touch screen (before: phones only), so Safari does not zoom in when you tap one.
+- **Tests:** `tests/test_email_reset.py` expected the old 3-argument mail function and the old subjects; it now matches the new e-mail
+  design. New `tests/test_mail_v14.py` covers Brevo / SMTP payloads, headers, failure hints and the admin test button.
+
+### Before → After
+| Area | Before (Version 12 + new logo) | After (Version 14) |
+|---|---|---|
+| Checking the mail setup | Only by trying "Forgot password" | Admin test button with plain explanations |
+| After sending a code | Small hint or none | Clear Spam hint box (English and Bengali) |
+| Settings on phones | Sideways scroll | Fits the screen |
+| Tablets in portrait | Cramped side menu, cut-off buttons | Bottom bar, full-width pages |
+| History filters | Ran off the screen on tablets | Wrap onto several lines |
+| Tap targets on touch screens | 24 to 28 px | +6 px invisible area on each side |
+| `test_email_reset.py` | Failed (old mail function and subjects) | Passes |
+
+### Tested and not tested
+- **Tested:** all three backend test files; the real built site (with the new logo) in headless Chromium at iPhone SE, iPhone 14, Android 360 px,
+  iPad portrait and iPad landscape with the new CSS added to it; the new screens (Spam hint, admin e-mail card) in a browser; syntax check of all
+  frontend files.
+- **Not tested here:** the final `npm run build` (the GitHub Action does it, so check its log), real e-mail delivery, real Android / iPhone / iPad
+  devices, the Facebook / Messenger preview problem (403 in the Sharing Debugger), which this release does not change.
+
+### Notes for upgrading
+- No database change and no new setting. Push, wait for the Action, then `git pull` and **Reload**.
+- Keep Brevo key and Gmail App Password **only** in the PythonAnywhere WSGI file. Never paste that file anywhere.
 
 ---
 

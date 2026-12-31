@@ -35,7 +35,7 @@ export const BottomNav: React.FC = () => {
   return (
     <>
       {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setMoreOpen(false)}>
+        <div className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" onClick={() => setMoreOpen(false)}>
           <div
             className="absolute left-3 right-3 bottom-[calc(4.5rem_+_env(safe-area-inset-bottom))] glass-modal rounded-2xl border border-theme p-4 space-y-3 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -81,7 +81,7 @@ export const BottomNav: React.FC = () => {
         </div>
       )}
 
-      <nav className="md:hidden shrink-0 glass-panel border-t border-theme flex items-stretch safe-bottom relative z-50 select-none">
+      <nav className="lg:hidden shrink-0 glass-panel border-t border-theme flex items-stretch safe-bottom relative z-50 select-none">
         <button onClick={() => go('home')} className={tabClass(activeTab === 'home')}>
           <LayoutDashboard className="w-5 h-5" />
           <span>Home</span>

@@ -4,6 +4,7 @@ import { api, ApiError } from '../../utils/api';
 import { APP_VERSION_LABEL } from '../../version';
 import { RecoveryCodes } from './RecoveryCodes';
 import { EmailVerify } from './EmailVerify';
+import { SpamHint } from './SpamHint';
 
 interface LoginScreenProps {
   canRegister: boolean;
@@ -326,6 +327,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ canRegister, hasUsers,
                   </div>
                 </div>
               )}
+
+              {byEmail && emailSent && <SpamHint />}
 
               {byEmail && emailSent && (
                 <div className="space-y-1.5">
